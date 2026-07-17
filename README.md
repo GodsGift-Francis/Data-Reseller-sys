@@ -108,12 +108,3 @@ executed. Run this first and fix anything it flags:
 The Filament v4 API (`Filament\Schemas\Schema`, `recordActions()`, unified
 `Filament\Actions`) is new. If a signature has moved, the resources are the only
 files affected.
-
-## CI
-
-The GitHub Actions workflow ships at `ci/ci.yml` rather than `.github/workflows/`
-because the token used for the initial push lacked `workflow` scope. To enable CI,
-move it into place with a workflow-scoped token:
-
-    mkdir -p .github/workflows && git mv ci/ci.yml .github/workflows/ci.yml
-    git commit -m "Enable CI" && git push
