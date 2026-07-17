@@ -13,6 +13,14 @@ APP_DIR="${1:-datari}"
 command -v composer >/dev/null || { echo "composer is required"; exit 1; }
 command -v php >/dev/null || { echo "php 8.3+ is required"; exit 1; }
 
+# A previous run may have left a partial skeleton. composer create-project refuses
+# to build into a non-empty directory, so clear the generated target first. This only
+# ever touches the generated app folder, never your repo.
+if [ -e "${APP_DIR}" ]; then
+    echo "==> ${APP_DIR}/ already exists; removing it for a clean build"
+    rm -rf "${APP_DIR}"
+fi
+
 echo "==> Creating Laravel 12 skeleton at ${APP_DIR}"
 composer create-project laravel/laravel "${APP_DIR}" "^12.0" --no-interaction
 
