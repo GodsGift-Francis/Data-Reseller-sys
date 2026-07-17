@@ -26,6 +26,14 @@ composer create-project laravel/laravel "${APP_DIR}" "^12.0" --no-interaction
 
 cd "${APP_DIR}"
 
+# pcntl is a Unix-only extension that does not exist on Windows, and Horizon requires
+# it. It is only needed to RUN the horizon daemon, never to install or to run the app,
+# the web server, tests, or a plain queue worker. So we tell Composer to assume it is
+# present. On Windows you use `php artisan queue:work`; on your Linux server pcntl is
+# real and `php artisan horizon` works. This one line makes every future composer
+# command work on Windows too.
+composer config platform.ext-pcntl 8.0.0
+
 echo "==> Installing packages"
 composer require \
   filament/filament:"^4.0" \
@@ -34,6 +42,7 @@ composer require \
   laravel/scout:"^10.0" \
   livewire/livewire:"^3.0" \
   laravel/horizon:"^5.0" \
+  --ignore-platform-req=ext-pcntl \
   --no-interaction
 
 composer require --dev \
