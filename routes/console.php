@@ -36,3 +36,12 @@ Schedule::call(function (): void {
 })->everyFiveMinutes()->name('stuck-order-check');
 
 Schedule::command('auditlogs:prune')->weekly();
+
+/* Sprint 5 safety net. Reconcile yesterday's charges against orders each morning,
+   and watch the upstream float through the day so a top-up happens before, not after,
+   deliveries start failing. */
+Schedule::command('reconcile', ['--date' => now()->subDay()->toDateString()])
+    ->dailyAt('06:00')
+    ->name('daily-reconcile');
+
+Schedule::command('provider:balance')->hourly()->name('float-check')->withoutOverlapping();

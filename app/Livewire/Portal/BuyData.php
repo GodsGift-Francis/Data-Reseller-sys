@@ -111,7 +111,13 @@ class BuyData extends Component
             ['name' => $this->buyerName ?: null],
         );
 
-        $order = $orders->place($customer, $product, $msisdn, OrderChannel::Portal);
+        try {
+            $order = $orders->place($customer, $product, $msisdn, OrderChannel::Portal);
+        } catch (\App\Exceptions\OrdersClosedException $e) {
+            $this->error = $e->getMessage();
+
+            return null;
+        }
 
         $checkout = $payments->initialise($order, route('portal.callback'));
 

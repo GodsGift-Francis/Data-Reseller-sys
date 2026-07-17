@@ -64,6 +64,10 @@ class ManageSettings extends Page implements HasForms
             'delivery_success_value' => $settings->get('delivery.success_value', 'success'),
             'delivery_reference_path' => $settings->get('delivery.reference_path', 'reference'),
             'sms_sender_id' => $settings->get('sms.sender_id', 'Datari'),
+            'orders_enabled' => (bool) $settings->get('orders.enabled', true),
+            'orders_daily_cap' => (int) $settings->get('orders.daily_cap', 0),
+            'alerts_phone' => $settings->get('alerts.phone'),
+            'delivery_mock_outcome' => $settings->get('delivery.mock_outcome', 'success'),
         ]);
     }
 
@@ -186,6 +190,32 @@ class ManageSettings extends Page implements HasForms
                             ->helperText('Stored encrypted. Delivery and refund messages go out over SMS.'),
                     ]),
 
+                    /* The two levers that bound risk during launch. Both take effect
+                       immediately across portal, WhatsApp and USSD. */
+                    Tabs\Tab::make('Orders')->schema([
+                        Toggle::make('orders_enabled')
+                            ->label('Accept new orders')
+                            ->helperText('Turn off to halt all new orders instantly. Existing orders still deliver.'),
+                        TextInput::make('orders_daily_cap')
+                            ->label('Daily order cap')
+                            ->numeric()
+                            ->minValue(0)
+                            ->helperText('0 means no cap. During soft launch, set a low number so a bug cannot drain your float.'),
+                        TextInput::make('alerts_phone')
+                            ->label('Alert phone number')
+                            ->tel()
+                            ->helperText('Low-float and other operational alerts are texted here.'),
+                        Select::make('delivery_mock_outcome')
+                            ->label('Mock outcome (drills only)')
+                            ->options([
+                                'success' => 'Success',
+                                'fail_permanent' => 'Permanent failure (auto-refund)',
+                                'fail_transient' => 'Transient failure (retry then refund)',
+                                'soft_fail' => 'Soft failure (provider says no)',
+                            ])
+                            ->helperText('Only used when the delivery driver is Mock. Lets you rehearse failures safely.'),
+                    ]),
+
                     Tabs\Tab::make('Automation')->schema([
                         TextInput::make('n8n_webhook')->label('n8n webhook URL')->url(),
                     ]),
@@ -225,6 +255,10 @@ class ManageSettings extends Page implements HasForms
         }
 
         $settings->set('sms.sender_id', $state['sms_sender_id'] ?? 'Datari', 'sms');
+        $settings->set('orders.enabled', (bool) ($state['orders_enabled'] ?? true), 'orders');
+        $settings->set('orders.daily_cap', (int) ($state['orders_daily_cap'] ?? 0), 'orders');
+        $settings->set('alerts.phone', $state['alerts_phone'] ?? null, 'alerts');
+        $settings->set('delivery.mock_outcome', $state['delivery_mock_outcome'] ?? 'success', 'delivery');
 
         foreach ([
             'whatsapp_access_token' => ['whatsapp.access_token', 'whatsapp'],

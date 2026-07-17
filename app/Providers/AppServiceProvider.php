@@ -12,8 +12,10 @@ use App\Observers\AuditObserver;
 use App\Observers\NetworkObserver;
 use App\Observers\ProductObserver;
 use App\Policies\ProductPolicy;
+use App\Services\Providers\FailoverDataProvider;
 use App\Services\Providers\HttpDataProvider;
 use App\Services\Providers\MockDataProvider;
+use App\Services\MsisdnService;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -29,10 +31,17 @@ class AppServiceProvider extends ServiceProvider
            provider. The mock is the default precisely because taking live money with
            a half-configured upstream is worse than not taking it at all. */
         $this->app->bind(DataProvider::class, function ($app) {
-            $driver = $app->make(SettingsService::class)->get('delivery.driver', 'mock');
+            $settings = $app->make(SettingsService::class);
+            $driver = $settings->get('delivery.driver', 'mock');
 
             return match ($driver) {
                 'http' => $app->make(HttpDataProvider::class),
+                'failover' => new FailoverDataProvider([
+                    /* Primary reads delivery.*, secondary reads delivery.secondary.*,
+                       so both are the same code with two field sets in Settings. */
+                    new HttpDataProvider($settings, $app->make(MsisdnService::class), 'delivery'),
+                    new HttpDataProvider($settings, $app->make(MsisdnService::class), 'delivery.secondary'),
+                ]),
                 default => $app->make(MockDataProvider::class),
             };
         });

@@ -123,7 +123,12 @@ class OrderingFlow
            often different (a parent buying for a child) and must not be conflated. */
         $buyer = Customer::firstOrCreate(['msisdn' => $this->msisdns->normalise($buyerMsisdn) ?: $buyerMsisdn]);
 
-        $order = $this->orders->place($buyer, $product, $recipient, $channel);
+        try {
+            $order = $this->orders->place($buyer, $product, $recipient, $channel);
+        } catch (\App\Exceptions\OrdersClosedException $e) {
+            /* Not an error the customer caused. End the flow gently. */
+            return $this->result([], $e->getMessage(), true);
+        }
 
         $checkout = $this->payments->initialise($order, route('portal.callback'));
 

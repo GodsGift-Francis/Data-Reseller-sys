@@ -44,6 +44,22 @@ security decisions, and the ten upgrades worth doing next, in order.
 | `/health` that alarms on undelivered paid orders | built |
 | Backups, `deploy.sh`, Ubuntu deployment guide | built |
 
+## Going live
+
+The whole go-live path is broken into sprints with the exact commands and settings for
+each in **GO-LIVE.md**. The tooling those sprints need is built in:
+
+| Tool | Sprint | What it does |
+| --- | --- | --- |
+| `./verify.sh` | 0 | Pint, PHPStan, fresh migrate, tests, in one gate |
+| `php artisan delivery:test {sku} {number} --dry/--live` | 1, 4 | Fire the provider directly, no payment, to validate the upstream |
+| `php artisan paystack:simulate {ref}` | 2 | Signed test webhook to the local endpoint, no tunnel needed |
+| Mock outcome setting | 4 | Rehearse permanent/transient/soft failures and watch auto-refund fire |
+| `php artisan reconcile` | 5 | Diff Paystack charges against orders; flag money without fulfilment |
+| `php artisan provider:balance` | 5 | Alert before the upstream float runs dry |
+| Kill switch + daily cap (Settings > Orders) | 6 | Halt orders instantly; bound the blast radius |
+| `failover` driver + `delivery.secondary.*` | 7 | Fall through to a second upstream on an outage |
+
 ## Before you take a single live cedi
 
 The delivery driver defaults to **mock**, which returns success without loading

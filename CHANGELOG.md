@@ -1,5 +1,16 @@
 # Changelog
 
+## Go-live tooling (Sprints 0-7)
+
+Built the tooling each go-live sprint depends on: `verify.sh` gate; `delivery:test`
+isolation harness (dry preview and live send); drill-capable mock provider for
+rehearsing failures; `paystack:simulate` for signed local webhook tests; `reconcile`
+to diff Paystack charges against orders; `provider:balance` low-float alarm; an orders
+kill switch and daily cap enforced at the single order chokepoint; and a `failover`
+delivery driver that falls through to a `delivery.secondary.*` provider on an outage.
+`HttpDataProvider` is now prefix-driven so primary and secondary share one class. Full
+runbook in GO-LIVE.md. Tests added for controls, drills, and failover.
+
 ## Rebrand and hardening pass
 
 - Renamed the platform to **Datari** across UI, seeds, SMS sender, infra identifiers,

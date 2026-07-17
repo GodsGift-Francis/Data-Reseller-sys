@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Exceptions\OrdersClosedException;
 use InvalidArgumentException;
 
 class OrderService
@@ -20,8 +21,10 @@ class OrderService
      * price changes tomorrow, this order still says what was actually charged
      * and what it actually cost.
      */
-    public function __construct(private readonly MsisdnService $msisdns)
-    {
+    public function __construct(
+        private readonly MsisdnService $msisdns,
+        private readonly SettingsService $settings,
+    ) {
     }
 
     public function place(
@@ -30,6 +33,22 @@ class OrderService
         string $recipientMsisdn,
         OrderChannel $channel = OrderChannel::Portal,
     ): Order {
+        /* Sprint 6 kill switch. One setting stops all new orders across every channel,
+           so a bad night upstream or a runaway bug can be halted in one click without
+           a deploy. */
+        if (! $this->settings->get('orders.enabled', true)) {
+            throw new OrdersClosedException('Ordering is temporarily closed. Please try again later.');
+        }
+
+        /* Sprint 6 blast-radius cap. During soft launch a bug must not be able to
+           drain the float overnight, so the number of new orders per day is bounded.
+           0 means no cap. */
+        $cap = (int) $this->settings->get('orders.daily_cap', 0);
+
+        if ($cap > 0 && Order::whereDate('created_at', today())->count() >= $cap) {
+            throw new OrdersClosedException('We have hit today\'s order limit. Please try again tomorrow.');
+        }
+
         /* Last line of defence. Callers validate too, but an order is money and a
            bundle loaded onto a mistyped number is not recoverable. */
         $recipient = $this->msisdns->normalise($recipientMsisdn);
