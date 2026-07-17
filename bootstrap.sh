@@ -60,6 +60,9 @@ php artisan vendor:publish --provider="Spatie\Permission\PermissionServiceProvid
 echo "==> Copying Datari source over the skeleton"
 cp -R "${SRC}/app/." app/
 cp -R "${SRC}/database/." database/
+cp -R "${SRC}/routes/." routes/
+cp -R "${SRC}/config/." config/
+cp -R "${SRC}/resources/." resources/
 cp -R "${SRC}/docker" .
 cp -R "${SRC}/tests/." tests/
 cp -R "${SRC}/.github" .
