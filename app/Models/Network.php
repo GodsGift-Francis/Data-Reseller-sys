@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+
+class Network extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'code', 'name', 'brand_color', 'logo_path',
+        'msisdn_prefixes', 'is_active', 'sort_order',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'msisdn_prefixes' => 'array',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Resolve a network from an E.164 Ghanaian number by its 2-digit NDC.
+     * Ghana's plan is closed and fixed length, so this is a lookup, not a guess.
+     */
+    public static function forMsisdn(string $msisdn): ?self
+    {
+        $digits = preg_replace('/\D+/', '', $msisdn);
+        if (! str_starts_with((string) $digits, '233') || strlen((string) $digits) !== 12) {
+            return null;
+        }
+        $ndc = substr((string) $digits, 3, 2);
+
+        /* Called once per WhatsApp message and once per keystroke in the portal.
+           The routing table changes about once a decade. Cache it. */
+        $networks = Cache::remember(
+            'networks:active',
+            now()->addDay(),
+            fn () => static::active()->get(),
+        );
+
+        return $networks->first(
+            fn (self $n) => in_array($ndc, $n->msisdn_prefixes ?? [], true)
+        );
+    }
+}

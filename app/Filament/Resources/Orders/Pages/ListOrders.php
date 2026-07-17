@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Orders\Pages;
+
+use App\Enums\OrderStatus;
+use App\Filament\Resources\Orders\OrderResource;
+use Filament\Resources\Components\Tab;
+use Filament\Resources\Pages\ListRecords;
+
+class ListOrders extends ListRecords
+{
+    protected static string $resource = OrderResource::class;
+
+    /** The tabs are the working day: what needs chasing, what is done. */
+    public function getTabs(): array
+    {
+        return [
+            'all' => Tab::make('All'),
+
+            'needs_attention' => Tab::make('Needs attention')
+                ->modifyQueryUsing(fn ($q) => $q->whereIn('status', [
+                    OrderStatus::Failed->value,
+                    OrderStatus::Paid->value,
+                    OrderStatus::Processing->value,
+                ]))
+                ->badge(fn () => OrderResource::getModel()::whereIn('status', [
+                    OrderStatus::Failed->value,
+                    OrderStatus::Paid->value,
+                    OrderStatus::Processing->value,
+                ])->count())
+                ->badgeColor('warning'),
+
+            'delivered' => Tab::make('Delivered')
+                ->modifyQueryUsing(fn ($q) => $q->where('status', OrderStatus::Delivered->value)),
+
+            'pending' => Tab::make('Unpaid')
+                ->modifyQueryUsing(fn ($q) => $q->where('status', OrderStatus::Pending->value)),
+        ];
+    }
+}

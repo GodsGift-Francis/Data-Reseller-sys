@@ -1,0 +1,189 @@
+{
+  "_note": "Datari price list. selling_cedis is the ONLY price ever displayed. base_cedis is cost, owner-only, never rendered on a customer surface. Fill base_cedis with your supplier cost to switch on profit reporting. validity_days 0 means non-expiry. Re-run: php artisan db:seed --class=ProductSeeder",
+  "mtn": [
+    {
+      "volume_mb": 1000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 5.0
+    },
+    {
+      "volume_mb": 2000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 10.0
+    },
+    {
+      "volume_mb": 3000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 14.5
+    },
+    {
+      "volume_mb": 4000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 19.5
+    },
+    {
+      "volume_mb": 5000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 22.5
+    },
+    {
+      "volume_mb": 6000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 29.0
+    },
+    {
+      "volume_mb": 8000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 37.0
+    },
+    {
+      "volume_mb": 10000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 43.0
+    },
+    {
+      "volume_mb": 15000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 63.0
+    },
+    {
+      "volume_mb": 20000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 83.0
+    },
+    {
+      "volume_mb": 25000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 106.0
+    },
+    {
+      "volume_mb": 30000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 126.0
+    },
+    {
+      "volume_mb": 40000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 161.0
+    },
+    {
+      "volume_mb": 50000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 201.0
+    }
+  ],
+  "telecel": [
+    {
+      "volume_mb": 10000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 42.0
+    },
+    {
+      "volume_mb": 15000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 60.0
+    },
+    {
+      "volume_mb": 20000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 80.0
+    },
+    {
+      "volume_mb": 25000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 101.0
+    },
+    {
+      "volume_mb": 30000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 121.0
+    },
+    {
+      "volume_mb": 40000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 155.0
+    }
+  ],
+  "airteltigo": [
+    {
+      "volume_mb": 1000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 4.4
+    },
+    {
+      "volume_mb": 2000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 9.0
+    },
+    {
+      "volume_mb": 3000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 14.0
+    },
+    {
+      "volume_mb": 4000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 18.5
+    },
+    {
+      "volume_mb": 5000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 23.0
+    },
+    {
+      "volume_mb": 6000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 27.0
+    },
+    {
+      "volume_mb": 7000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 30.5
+    },
+    {
+      "volume_mb": 8000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 34.5
+    },
+    {
+      "volume_mb": 10000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 41.0
+    },
+    {
+      "volume_mb": 15000,
+      "validity_days": 0,
+      "base_cedis": 0.0,
+      "selling_cedis": 63.0
+    }
+  ]
+}

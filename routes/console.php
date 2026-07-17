@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Jobs\PublishSocialPostJob;
+use App\Jobs\SendCampaignJob;
+use App\Models\Campaign;
+use App\Models\SocialPost;
+use Illuminate\Support\Facades\Schedule;
+
+/* Scheduled campaigns. Runs every minute; the queries are indexed and cheap. */
+Schedule::call(function (): void {
+    Campaign::where('status', 'draft')
+        ->whereNotNull('scheduled_for')
+        ->where('scheduled_for', '<=', now())
+        ->each(fn (Campaign $c) => SendCampaignJob::dispatch($c->id));
+
+    SocialPost::where('status', 'queued')
+        ->whereNotNull('scheduled_for')
+        ->where('scheduled_for', '<=', now())
+        ->each(fn (SocialPost $p) => PublishSocialPostJob::dispatch($p->id));
+})->everyMinute()->name('dispatch-scheduled')->withoutOverlapping();
+
+/*
+ * Orders paid but not delivered after 10 minutes mean the upstream is failing
+ * quietly. The owner should hear it from the system, not from the customer.
+ */
+Schedule::call(function (): void {
+    $stuck = App\Models\Order::where('status', App\Enums\OrderStatus::Paid->value)
+        ->where('paid_at', '<', now()->subMinutes(10))
+        ->count();
+
+    if ($stuck > 0) {
+        Illuminate\Support\Facades\Log::error("{$stuck} paid orders have not been delivered for over 10 minutes.");
+    }
+})->everyFiveMinutes()->name('stuck-order-check');
+
+Schedule::command('auditlogs:prune')->weekly();
