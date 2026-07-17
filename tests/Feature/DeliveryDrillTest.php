@@ -24,7 +24,7 @@ it('mock provider throws a permanent failure on the fail_permanent drill', funct
 
     try {
         app(MockDataProvider::class)->deliver(new Order());
-        expect()->fail('Expected a DeliveryException');
+        throw new RuntimeException('Expected a DeliveryException but none was thrown');
     } catch (DeliveryException $e) {
         expect($e->permanent)->toBeTrue();
     }
@@ -35,7 +35,7 @@ it('mock provider throws a transient failure on the fail_transient drill', funct
 
     try {
         app(MockDataProvider::class)->deliver(new Order());
-        expect()->fail('Expected a DeliveryException');
+        throw new RuntimeException('Expected a DeliveryException but none was thrown');
     } catch (DeliveryException $e) {
         expect($e->permanent)->toBeFalse();
     }

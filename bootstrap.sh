@@ -65,6 +65,9 @@ cp -R "${SRC}/config/." config/
 cp -R "${SRC}/resources/." resources/
 cp -R "${SRC}/docker" .
 cp -R "${SRC}/tests/." tests/
+# The skeleton's example test requests "/", which needs a compiled Vite manifest and
+# would fail a fresh test run. Our suite does not use it.
+rm -f tests/Feature/ExampleTest.php tests/Unit/ExampleTest.php
 cp -R "${SRC}/.github" .
 cp "${SRC}/docker-compose.yml" .
 cp "${SRC}/.env.example" .
