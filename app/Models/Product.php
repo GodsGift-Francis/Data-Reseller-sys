@@ -31,6 +31,19 @@ class Product extends Model
      */
     protected $hidden = ['base_price_pesewas'];
 
+    /**
+     * These mirror the database defaults so a freshly built model has them before
+     * it is saved, not only after it is reloaded. Without this, code that reasons
+     * about a just-created product, and any test that omits is_active, sees null
+     * where the database would later put true, and treats a live bundle as inactive.
+     */
+    protected $attributes = [
+        'is_active' => true,
+        'is_featured' => false,
+        'validity_days' => 0,
+        'sort_order' => 0,
+    ];
+
     protected function casts(): array
     {
         return [

@@ -27,6 +27,11 @@ class Order extends Model
 
     protected $hidden = ['base_price_pesewas'];
 
+    /* Mirror the DB default so counting attempts works before the first save. */
+    protected $attributes = [
+        'delivery_attempts' => 0,
+    ];
+
     protected function casts(): array
     {
         return [

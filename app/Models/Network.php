@@ -19,6 +19,12 @@ class Network extends Model
         'msisdn_prefixes', 'is_active', 'sort_order',
     ];
 
+    /* Mirror the DB defaults so a new instance is active before it is saved. */
+    protected $attributes = [
+        'is_active' => true,
+        'sort_order' => 0,
+    ];
+
     protected function casts(): array
     {
         return [
