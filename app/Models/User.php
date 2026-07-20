@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Role as RoleEnum;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +15,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     use HasFactory;
     use HasRoles;
@@ -21,7 +23,14 @@ class User extends Authenticatable implements FilamentUser
 
     protected $fillable = ['name', 'email', 'password', 'phone', 'is_active'];
 
-    protected $hidden = ['password', 'remember_token'];
+    /* The 2FA secret and recovery codes never leave the server in a serialisation,
+       the same discipline applied to base prices elsewhere. */
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'app_authentication_secret',
+        'app_authentication_recovery_codes',
+    ];
 
     protected function casts(): array
     {
@@ -29,6 +38,10 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            /* Encrypted at rest: a stolen database dump must not hand over the
+               keys to every admin's authenticator. */
+            'app_authentication_secret' => 'encrypted',
+            'app_authentication_recovery_codes' => 'encrypted:array',
         ];
     }
 
@@ -56,5 +69,41 @@ class User extends Authenticatable implements FilamentUser
     public function isSuperAdmin(): bool
     {
         return $this->hasRole(RoleEnum::SuperAdmin->value);
+    }
+
+    /*
+     | App-based 2FA (TOTP). Implemented manually rather than via the v4.5 traits so
+     | it works on any Filament v4.x. The panel calls these to store and read the
+     | secret and the one-time recovery codes.
+     */
+
+    public function getAppAuthenticationSecret(): ?string
+    {
+        return $this->app_authentication_secret;
+    }
+
+    public function saveAppAuthenticationSecret(?string $secret): void
+    {
+        $this->app_authentication_secret = $secret;
+        $this->save();
+    }
+
+    /** What the authenticator app shows next to the code. Email is unambiguous. */
+    public function getAppAuthenticationHolderName(): string
+    {
+        return $this->email;
+    }
+
+    /** @return array<string>|null */
+    public function getAppAuthenticationRecoveryCodes(): ?array
+    {
+        return $this->app_authentication_recovery_codes;
+    }
+
+    /** @param array<string>|null $codes */
+    public function saveAppAuthenticationRecoveryCodes(?array $codes): void
+    {
+        $this->app_authentication_recovery_codes = $codes;
+        $this->save();
     }
 }
