@@ -14,7 +14,6 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -51,6 +50,10 @@ class ManageSettings extends Page implements HasForms
             'ai_model' => $settings->get('ai.model', 'claude-sonnet-4-6'),
             'n8n_webhook' => $settings->get('social.n8n_webhook'),
             'delivery_driver' => $settings->get('delivery.driver', 'mock'),
+            'korba_environment' => $settings->get('korba.environment', config('korba.environment', 'sandbox')),
+            'korba_client_id' => $settings->get('korba.client_id', config('korba.client_id')),
+            'korba_callback_url' => $settings->get('korba.callback_url', config('korba.callback_url')) ?: route('webhooks.korba', [], true),
+            'datasitebuilder_environment' => $settings->get('datasitebuilder.environment', 'test'),
             'delivery_endpoint' => $settings->get('delivery.endpoint'),
             'delivery_auth_type' => $settings->get('delivery.auth_type', 'bearer'),
             'delivery_auth_header' => $settings->get('delivery.auth_header', 'X-API-Key'),
@@ -116,6 +119,12 @@ class ManageSettings extends Page implements HasForms
                             ->revealable()
                             ->dehydrated(fn (?string $state): bool => filled($state))
                             ->helperText('Stored encrypted.'),
+                        TextInput::make('paystack_webhook_secret')
+                            ->label('Paystack webhook signing secret')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Optional whsec_ secret for timestamped Paystack-Signature events. Stored encrypted. During key rotation, separate active secrets with commas.'),
                     ]),
 
                     /* The tab that decides whether real bundles reach real phones.
@@ -127,10 +136,12 @@ class ManageSettings extends Page implements HasForms
                             ->options([
                                 'mock' => 'Mock (nothing is actually sent)',
                                 'http' => 'HTTP reseller API',
+                                'korba' => 'Korba Xchange',
+                                'datasitebuilder' => 'Data Site Builder',
                             ])
                             ->live()
                             ->required()
-                            ->helperText('Leave on Mock until the endpoint below is tested.'),
+                            ->helperText('Live checkout is blocked until the selected supplier key, Paystack mode, mapped costs and status recovery are configured.'),
 
                         TextInput::make('delivery_endpoint')
                             ->label('Endpoint URL')
@@ -176,6 +187,56 @@ class ManageSettings extends Page implements HasForms
                         TextInput::make('delivery_reference_path')->label('Provider reference path')->default('reference'),
                     ]),
 
+                    Tabs\Tab::make('Korba Xchange')->schema([
+                        Select::make('korba_environment')
+                            ->label('Korba environment')
+                            ->options(['sandbox' => 'Sandbox', 'production' => 'Production'])
+                            ->default('sandbox')
+                            ->required()
+                            ->helperText('New accounts start in sandbox. Production remains blocked unless KORBA_LIVE_ENABLED is deliberately enabled on the server.'),
+                        TextInput::make('korba_client_id')
+                            ->label('Client ID')
+                            ->numeric()
+                            ->helperText('From Korba Xchange → API/Website Credentials.'),
+                        TextInput::make('korba_client_key')
+                            ->label('Client key')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Stored encrypted. Leave blank to keep the current key.'),
+                        TextInput::make('korba_secret_key')
+                            ->label('Secret key')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Stored encrypted. Leave blank to keep the current key.'),
+                        TextInput::make('korba_callback_url')
+                            ->label('Callback URL')
+                            ->url()
+                            ->helperText('Use a public HTTPS address. Korba callbacks only trigger a server-side status check.'),
+                    ]),
+
+                    Tabs\Tab::make('Data Site Builder API')->schema([
+                        Select::make('datasitebuilder_environment')
+                            ->label('Supplier environment')
+                            ->options(['test' => 'Test sandbox', 'live' => 'Live'])
+                            ->default('test')
+                            ->required()
+                            ->helperText('Test orders use only an rd_test_ key. Live orders use only an rd_live_ key.'),
+                        TextInput::make('datasitebuilder_test_api_key')
+                            ->label('Sandbox API key')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Use an rd_test_ key. Stored encrypted. Leave blank to keep the saved key.'),
+                        TextInput::make('datasitebuilder_live_api_key')
+                            ->label('Live API key')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Use an rd_live_ key. Stored encrypted. Your previously saved key is preserved if this is blank.'),
+                    ]),
+
                     Tabs\Tab::make('SMS')->schema([
                         TextInput::make('sms_sender_id')
                             ->label('Sender ID')
@@ -212,6 +273,8 @@ class ManageSettings extends Page implements HasForms
                                 'fail_permanent' => 'Permanent failure (auto-refund)',
                                 'fail_transient' => 'Transient failure (retry then refund)',
                                 'soft_fail' => 'Soft failure (provider says no)',
+                                'accepted' => 'Accepted, awaiting delivery confirmation',
+                                'unknown' => 'Uncertain outcome (reconcile, do not retry)',
                             ])
                             ->helperText('Only used when the delivery driver is Mock. Lets you rehearse failures safely.'),
                     ]),
@@ -235,6 +298,11 @@ class ManageSettings extends Page implements HasForms
         $settings->set('whatsapp.phone_number_id', $state['whatsapp_phone_number_id'] ?? null, 'whatsapp');
         $settings->set('ai.model', $state['ai_model'] ?? 'claude-sonnet-4-6', 'ai');
         $settings->set('social.n8n_webhook', $state['n8n_webhook'] ?? null, 'social');
+
+        $settings->set('korba.environment', $state['korba_environment'] ?? 'sandbox', 'korba');
+        $settings->set('korba.client_id', $state['korba_client_id'] ?? null, 'korba');
+        $settings->set('korba.callback_url', $state['korba_callback_url'] ?? null, 'korba');
+        $settings->set('datasitebuilder.environment', $state['datasitebuilder_environment'] ?? 'test', 'datasitebuilder');
 
         foreach ([
             'delivery.driver' => 'delivery_driver',
@@ -265,6 +333,12 @@ class ManageSettings extends Page implements HasForms
             'whatsapp_verify_token' => ['whatsapp.verify_token', 'whatsapp'],
             'ai_api_key' => ['ai.api_key', 'ai'],
             'paystack_secret' => ['payments.paystack_secret', 'payments'],
+            'paystack_webhook_secret' => ['payments.paystack_webhook_secret', 'payments'],
+            'korba_client_key' => ['korba.client_key', 'korba'],
+            'korba_secret_key' => ['korba.secret_key', 'korba'],
+            'datasitebuilder_api_key' => ['datasitebuilder.api_key', 'datasitebuilder'],
+            'datasitebuilder_test_api_key' => ['datasitebuilder.test_api_key', 'datasitebuilder'],
+            'datasitebuilder_live_api_key' => ['datasitebuilder.live_api_key', 'datasitebuilder'],
             'delivery_auth_token' => ['delivery.auth_token', 'delivery'],
             'sms_api_key' => ['sms.api_key', 'sms'],
         ] as $field => [$key, $group]) {

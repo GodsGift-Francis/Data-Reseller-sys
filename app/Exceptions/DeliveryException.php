@@ -8,13 +8,16 @@ use RuntimeException;
 
 /**
  * Thrown when the upstream will never succeed for this order (bad number, bundle
- * withdrawn, account suspended). Distinct from a transient failure, which should
- * be retried. The job retries transients and refunds permanents.
+ * withdrawn, account suspended). A non-permanent exception is uncertain unless
+ * the adapter explicitly guarantees that retrying cannot duplicate a purchase.
  */
 class DeliveryException extends RuntimeException
 {
-    public function __construct(string $message, public readonly bool $permanent = false)
-    {
+    public function __construct(
+        string $message,
+        public readonly bool $permanent = false,
+        public readonly bool $safeToRetry = false,
+    ) {
         parent::__construct($message);
     }
 }

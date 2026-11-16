@@ -61,11 +61,12 @@ class ProductSeeder extends Seeder
                     [
                         'network_id' => $network->id,
                         'name' => $network->name . ' ' . $label . ' Data',
+                        'provider_code' => $bundle['provider_code'] ?? null,
                         'volume_mb' => $volumeMb,
                         'validity_days' => $validity,
                         'base_price_pesewas' => (int) round(((float) ($bundle['base_cedis'] ?? 0)) * 100),
                         'selling_price_pesewas' => (int) round(((float) $bundle['selling_cedis']) * 100),
-                        'is_active' => true,
+                        'is_active' => (bool) ($bundle['is_active'] ?? true),
                     ],
                 );
 

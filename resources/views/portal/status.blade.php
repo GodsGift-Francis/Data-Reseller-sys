@@ -1,35 +1,18 @@
 <x-layout title="Order {{ $order->reference }} | Datari">
-    @php
-        $tone = match ($order->status->value) {
-            'delivered' => ['bg-emerald-50', 'text-emerald-700', 'Delivered'],
-            'paid', 'processing' => ['bg-sky-50', 'text-sky-700', 'Paid. Loading your bundle now.'],
-            'failed' => ['bg-rose-50', 'text-rose-700', 'Something went wrong'],
-            'refunded' => ['bg-slate-100', 'text-slate-700', 'Refunded'],
-            default => ['bg-amber-50', 'text-amber-700', 'Awaiting payment'],
-        };
-    @endphp
-
-    <div class="rounded-xl border border-slate-200 bg-white p-6">
-        <div class="{{ $tone[0] }} {{ $tone[1] }} mb-5 rounded-lg px-4 py-3 text-sm font-medium">
-            {{ $tone[2] }}
-        </div>
-
-        <dl class="space-y-3 text-sm">
-            <div class="flex justify-between"><dt class="text-slate-500">Reference</dt><dd class="font-mono font-medium">{{ $order->reference }}</dd></div>
-            <div class="flex justify-between"><dt class="text-slate-500">Bundle</dt><dd class="font-medium">{{ $order->product->name }}</dd></div>
-            <div class="flex justify-between"><dt class="text-slate-500">Number</dt><dd class="font-medium">{{ $order->recipient_msisdn }}</dd></div>
-            {{-- Selling price only. The cost of this bundle is never rendered here. --}}
-            <div class="flex justify-between"><dt class="text-slate-500">Paid</dt><dd class="font-semibold">GHS {{ number_format($order->selling_price_pesewas / 100, 2) }}</dd></div>
-        </dl>
-
-        @if ($order->status->value === 'failed')
-            <p class="mt-5 text-sm text-slate-600">
-                Your money is safe. Message us on WhatsApp with the reference above and we will fix it.
-            </p>
-        @endif
-    </div>
-
-    <p class="mt-6 text-center">
-        <a href="{{ route('portal.home') }}" class="text-sm font-medium text-emerald-700 hover:underline">Buy another bundle</a>
-    </p>
+@php
+[$heading, $description] = match ($order->status->value) {
+    'delivered' => ['Your bundle is delivered.', 'Delivery has been confirmed. Thank you for choosing Datari.'],
+    'paid' => ['Payment received.', 'Your order is waiting for delivery processing. You do not need to pay again.'],
+    'processing' => ['We’re checking your delivery.', 'Your payment is confirmed. Delivery is not confirmed yet. Keep this reference and avoid placing a duplicate order.'],
+    'failed' => ['Your order needs attention.', 'Delivery could not be completed. Contact support with your reference to check the next step.'],
+    'refunded' => ['Refund recorded.', 'A refund has been recorded for this order. Contact support if it has not appeared with your payment provider.'],
+    default => ['Waiting for payment confirmation.', 'If you have already paid, refresh this page shortly. Do not pay again while confirmation is pending.'],
+};
+@endphp
+<section class="receipt"><p class="eyebrow">Your Datari order</p><h1>{{ $heading }}</h1><p class="text-sm leading-relaxed text-slate-600">{{ $description }}</p><div class="receipt-card"><dl>
+<div class="receipt-row"><dt>Order reference</dt><dd class="font-mono">{{ $order->reference }}</dd></div>
+<div class="receipt-row"><dt>Bundle</dt><dd>{{ $order->product->name }}</dd></div>
+<div class="receipt-row"><dt>Recipient</dt><dd>{{ substr($order->recipient_msisdn, 0, 3) }}••••{{ substr($order->recipient_msisdn, -3) }}</dd></div>
+<div class="receipt-row"><dt>{{ $order->paid_at ? 'Order amount' : 'Amount due' }}</dt><dd>GHS {{ number_format($order->selling_price_pesewas / 100, 2) }}</dd></div>
+<div class="receipt-row"><dt>Status</dt><dd>{{ $order->status->label() }}</dd></div></dl><p class="mt-5 text-xs text-slate-500">Keep this reference and order link. Your number is partially hidden for privacy.</p></div><div class="receipt-actions"><a class="button-primary" href="{{ route('portal.status', $order->reference) }}">Refresh status ↻</a><a class="nav-contact" href="{{ route('portal.home') }}#help">Get order help ↗</a><a class="nav-contact" href="{{ route('portal.home') }}#bundles">Browse bundles</a></div></section>
 </x-layout>

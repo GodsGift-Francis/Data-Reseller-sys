@@ -12,6 +12,10 @@ use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Exceptions\OrdersClosedException;
+use App\Services\Providers\KorbaApiClient;
+use App\Services\Providers\KorbaDataProvider;
+use App\Services\Providers\DataSiteBuilderDataProvider;
+use App\Services\Providers\DataSiteBuilderApiClient;
 use InvalidArgumentException;
 
 class OrderService
@@ -24,6 +28,9 @@ class OrderService
     public function __construct(
         private readonly MsisdnService $msisdns,
         private readonly SettingsService $settings,
+        private readonly KorbaApiClient $korba,
+        private readonly DataSiteBuilderApiClient $dataSiteBuilder,
+        private readonly PaymentService $payments,
     ) {
     }
 
@@ -38,6 +45,36 @@ class OrderService
            a deploy. */
         if (! $this->settings->get('orders.enabled', true)) {
             throw new OrdersClosedException('Ordering is temporarily closed. Please try again later.');
+        }
+
+        $deliveryDriver = (string) $this->settings->get('delivery.driver', 'mock');
+
+        /* Never accept money while the provider is mock, generic, or otherwise
+           unverified. MockDataProvider deliberately reports a simulated delivery;
+           treating that as real would charge the customer without sending data. */
+        if (! in_array($deliveryDriver, ['korba', 'datasitebuilder'], true)) {
+            throw new OrdersClosedException('Ordering is temporarily unavailable while live bundle delivery is being configured. Please try again later.');
+        }
+
+        $product->loadMissing('network');
+
+        $providerConfigured = $deliveryDriver === 'korba'
+            ? $this->korba->isConfigured()
+            : $this->dataSiteBuilder->isConfigured();
+        $paymentModeMatches = $deliveryDriver === 'korba'
+            ? $this->payments->matchesKorbaEnvironment($this->korba->environment())
+            : $this->payments->matchesDataSiteBuilderEnvironment($this->dataSiteBuilder->environment());
+        $networkSupported = $deliveryDriver === 'korba'
+            ? KorbaDataProvider::supportsNetwork((string) $product->network?->code)
+            : DataSiteBuilderDataProvider::supportsNetwork((string) $product->network?->code);
+
+        if (! $providerConfigured
+            || ! $paymentModeMatches
+            || blank($product->provider_code)
+            || $product->base_price_pesewas <= 0
+            || intdiv(((int) $product->selling_price_pesewas) * 9805, 10000) <= (int) $product->base_price_pesewas
+            || ! $networkSupported) {
+            throw new OrdersClosedException('Ordering is temporarily unavailable while delivery is being configured. Please try again later.');
         }
 
         /* Sprint 6 blast-radius cap. During soft launch a bug must not be able to

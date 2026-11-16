@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\DeliverySubmissionService;
+use App\Services\MsisdnService;
 use App\Services\Providers\HttpDataProvider;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Prove delivery in isolation, with no payment involved. This is the tool for
@@ -46,7 +48,7 @@ class TestDelivery extends Command
         $product = Product::with('network')->where('sku', $this->argument('sku'))->first();
 
         if (! $product) {
-            $this->error('No product with SKU ' . $this->argument('sku'));
+            $this->error('No product with SKU '.$this->argument('sku'));
 
             return self::FAILURE;
         }
@@ -55,7 +57,7 @@ class TestDelivery extends Command
             $this->warn('This bundle has no provider_code. Set it on Catalogue > Cost prices, or delivery will fail permanently.');
         }
 
-        $this->line('Provider in use: <info>' . $provider->name() . '</info>');
+        $this->line('Provider in use: <info>'.$provider->name().'</info>');
 
         if ($this->option('dry')) {
             return $this->dryRun($provider, $product);
@@ -67,25 +69,26 @@ class TestDelivery extends Command
     private function dryRun(DataProvider $provider, Product $product): int
     {
         if (! $provider instanceof HttpDataProvider) {
-            $this->warn('Dry run only previews the HTTP provider. Current driver is ' . $provider->name() . '.');
+            $this->warn('Dry run only previews the HTTP provider. Current driver is '.$provider->name().'.');
 
             return self::SUCCESS;
         }
 
         /* Build an unsaved order so nothing hits the database in a dry run. */
         $order = new Order([
-            'reference' => 'DRYRUN-' . Str::upper(Str::random(6)),
+            'reference' => 'DRYRUN-'.Str::upper(Str::random(6)),
             'recipient_msisdn' => $this->normalisedOrFail(),
             'selling_price_pesewas' => $product->selling_price_pesewas,
+            'base_price_pesewas' => $product->base_price_pesewas,
         ]);
         $order->setRelation('product', $product);
 
         $request = $provider->buildRequest($order);
 
         $this->newLine();
-        $this->line('POST ' . ($request['endpoint'] ?: '(no endpoint configured)'));
-        $this->line('Headers: ' . json_encode($request['headers']));
-        $this->line('Body:    ' . json_encode($request['payload'], JSON_PRETTY_PRINT));
+        $this->line('POST '.($request['endpoint'] ?: '(no endpoint configured)'));
+        $this->line('Headers: '.json_encode($request['headers']));
+        $this->line('Body:    '.json_encode($request['payload'], JSON_PRETTY_PRINT));
         $this->newLine();
         $this->info('Dry run only. Nothing was sent. If the mapping above is wrong, fix it in Settings > Delivery.');
 
@@ -104,11 +107,11 @@ class TestDelivery extends Command
             $customer = Customer::firstOrCreate(['msisdn' => $msisdn]);
 
             return Order::create([
-                'reference' => 'TEST-' . Str::upper(Str::random(8)),
+                'reference' => 'TEST-'.Str::upper(Str::random(8)),
                 'customer_id' => $customer->id,
                 'product_id' => $product->id,
                 'recipient_msisdn' => $msisdn,
-                'status' => OrderStatus::Processing,
+                'status' => OrderStatus::Paid,
                 'channel' => OrderChannel::Admin,
                 'base_price_pesewas' => $product->base_price_pesewas,
                 'selling_price_pesewas' => $product->selling_price_pesewas,
@@ -116,36 +119,24 @@ class TestDelivery extends Command
             ]);
         });
 
-        try {
-            $result = $provider->deliver($order->load('product.network'));
-        } catch (Throwable $e) {
-            $order->update(['status' => OrderStatus::Failed, 'failure_reason' => $e->getMessage()]);
-            $this->error('Delivery threw: ' . $e->getMessage());
-
-            return self::FAILURE;
-        }
-
-        if ($result['success']) {
-            $order->update([
-                'status' => OrderStatus::Delivered,
-                'delivered_at' => now(),
-                'provider_reference' => $result['reference'] ?? null,
-            ]);
-            $this->info('Delivered. Provider reference: ' . ($result['reference'] ?: 'none'));
-            $this->line('Now check the phone. If the bundle landed, Sprint 1 is done.');
+        $state = app(DeliverySubmissionService::class)->submit($order->id, $provider);
+        $order->refresh();
+        $this->line('Delivery state: '.($state?->value ?? 'not submitted'));
+        $this->line('Provider reference: '.($order->provider_reference ?: 'not received'));
+        if ($state === DeliveryState::Delivered) {
+            $this->info('Provider reports delivered. Check the recipient phone independently.');
 
             return self::SUCCESS;
         }
-
-        $order->update(['status' => OrderStatus::Failed, 'failure_reason' => $result['message'] ?? 'unknown']);
-        $this->error('Provider reported failure: ' . ($result['message'] ?? 'unknown'));
+        $this->warn('Not confirmed delivered. Reconcile with the supplier before any new submission.');
+        $this->line('This delivery-only test does not collect or refund a customer payment.');
 
         return self::FAILURE;
     }
 
     private function normalisedOrFail(): string
     {
-        $msisdn = app(\App\Services\MsisdnService::class)->normalise($this->argument('msisdn'));
+        $msisdn = app(MsisdnService::class)->normalise($this->argument('msisdn'));
 
         if ($msisdn === '') {
             $this->error('That is not a valid Ghana number.');

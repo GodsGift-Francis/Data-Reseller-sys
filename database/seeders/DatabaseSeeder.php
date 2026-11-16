@@ -12,6 +12,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new \RuntimeException('Use PreviewSeeder on a new hosted database; create the owner privately.');
+        }
+
         $this->call([
             RoleSeeder::class,
             SettingsSeeder::class,

@@ -14,6 +14,8 @@ use App\Observers\ProductObserver;
 use App\Policies\ProductPolicy;
 use App\Services\Providers\FailoverDataProvider;
 use App\Services\Providers\HttpDataProvider;
+use App\Services\Providers\KorbaDataProvider;
+use App\Services\Providers\DataSiteBuilderDataProvider;
 use App\Services\Providers\MockDataProvider;
 use App\Services\MsisdnService;
 use App\Services\SettingsService;
@@ -36,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
 
             return match ($driver) {
                 'http' => $app->make(HttpDataProvider::class),
+                'korba' => $app->make(KorbaDataProvider::class),
+                'datasitebuilder' => $app->make(DataSiteBuilderDataProvider::class),
                 'failover' => new FailoverDataProvider([
                     /* Primary reads delivery.*, secondary reads delivery.secondary.*,
                        so both are the same code with two field sets in Settings. */

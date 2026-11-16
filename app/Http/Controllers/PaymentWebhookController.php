@@ -26,7 +26,7 @@ class PaymentWebhookController extends Controller
      * only the first of them:
      *   1. the signature is really Paystack's
      *   2. the order exists and is still pending
-     *   3. the amount paid matches the amount quoted, to the pesewa
+     *   3. the reference, GHS currency and amount match the quoted order
      * Anyone can POST to this URL. The signature and the amount check are what
      * stop a forged callback from giving away 50GB.
      */
@@ -34,7 +34,11 @@ class PaymentWebhookController extends Controller
     {
         $payload = $request->getContent();
 
-        if (! $this->payments->isValidWebhookSignature($payload, $request->header('x-paystack-signature'))) {
+        if (! $this->payments->isValidWebhookSignature(
+            $payload,
+            $request->header('x-paystack-signature'),
+            $request->header('paystack-signature'),
+        )) {
             Log::warning('Rejected Paystack webhook: bad signature', ['ip' => $request->ip()]);
 
             return response('Invalid signature', 401);
@@ -60,7 +64,9 @@ class PaymentWebhookController extends Controller
             return response('Already processed', 200);
         }
 
-        if ((int) ($data['amount'] ?? 0) !== $order->selling_price_pesewas) {
+        $amount = filter_var($data['amount'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($amount === false || $amount !== $order->selling_price_pesewas) {
             Log::error('Paystack amount mismatch', [
                 'order' => $order->reference,
                 'expected' => $order->selling_price_pesewas,
@@ -68,6 +74,18 @@ class PaymentWebhookController extends Controller
             ]);
 
             return response('Amount mismatch', 200);
+        }
+
+        if (($data['status'] ?? '') !== 'success'
+            || ($data['currency'] ?? '') !== 'GHS'
+            || ! hash_equals($order->reference, (string) ($data['reference'] ?? ''))) {
+            Log::error('Paystack transaction details did not match the order', [
+                'order' => $order->reference,
+                'currency' => $data['currency'] ?? null,
+                'status' => $data['status'] ?? null,
+            ]);
+
+            return response('Transaction details mismatch', 200);
         }
 
         /* Only the request that actually flips pending to paid may queue delivery.

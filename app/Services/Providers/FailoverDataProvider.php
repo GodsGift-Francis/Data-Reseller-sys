@@ -5,28 +5,22 @@ declare(strict_types=1);
 namespace App\Services\Providers;
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Exceptions\DeliveryException;
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 
 /**
- * One aggregator having a bad hour should not be a full outage. This tries each
- * provider in order until one delivers.
- *
- * The rule that keeps this safe: a permanent failure (bad number, bundle withdrawn,
- * no provider code) is not a provider problem, so it stops the chain immediately.
- * Only a provider being unavailable (transient) is worth trying the next one. Without
- * that distinction, a genuinely bad order would be fired at every upstream in turn,
- * and if any of them has a weak duplicate guard, that is a double load.
+ * A secondary supplier may be tried only after explicit proof that the preceding
+ * supplier did not accept a purchase. Accepted, uncertain and legacy responses stop
+ * the chain; generic network failures are not evidence that failover is safe.
  *
  * @param  array<DataProvider>  $providers  primary first
  */
 class FailoverDataProvider implements DataProvider
 {
     /** @param array<DataProvider> $providers */
-    public function __construct(private readonly array $providers)
-    {
-    }
+    public function __construct(private readonly array $providers) {}
 
     public function deliver(Order $order): array
     {
@@ -36,8 +30,9 @@ class FailoverDataProvider implements DataProvider
             try {
                 $result = $provider->deliver($order);
 
-                if ($result['success']) {
-                    return $result;
+                $result['provider'] = $result['provider'] ?? $provider->name();
+                if (DeliveryState::fromResult($result) !== DeliveryState::Retryable) {
+                    return $result; // Accepted, unknown and legacy success must not be sent elsewhere.
                 }
 
                 /* A soft no from one upstream is worth trying the next. */
@@ -47,17 +42,22 @@ class FailoverDataProvider implements DataProvider
                     throw $e;   /* Not a provider problem. Do not shop it around. */
                 }
 
+                if (! $e->safeToRetry) {
+                    return ['state' => 'unknown', 'success' => false, 'reference' => null,
+                        'message' => 'Supplier outcome is uncertain. Reconcile before retry.', 'provider' => $provider->name()];
+                }
+
                 Log::warning('Provider unavailable, failing over', [
                     'provider' => $provider->name(),
                     'order' => $order->reference,
                     'error' => $e->getMessage(),
                 ]);
 
-                $last = ['success' => false, 'reference' => null, 'message' => $e->getMessage()];
+                $last = ['state' => 'retryable', 'success' => false, 'reference' => null, 'message' => 'No purchase accepted.', 'provider' => $provider->name()];
             }
         }
 
-        return $last ?? ['success' => false, 'reference' => null, 'message' => 'All providers failed.'];
+        return $last ?? ['state' => 'rejected', 'success' => false, 'reference' => null, 'message' => 'No providers configured.'];
     }
 
     public function name(): string
