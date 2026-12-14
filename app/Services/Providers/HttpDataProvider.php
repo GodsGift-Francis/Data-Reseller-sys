@@ -14,12 +14,12 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * A configuration-driven provider, because Ghana's data reseller APIs are all the
- * same shape wearing different clothes: POST a number, a bundle code and an amount
- * to an endpoint, with a bearer token or an API-key header, and read a status back.
+ * Configuration-driven adapter for simple HTTP suppliers. This is not a universal
+ * Ghana provider adapter: HMAC signing, network-specific payloads, asynchronous
+ * submission/status, idempotency and reconciliation require provider-specific work.
  *
- * Everything comes from Settings, so signing a new supplier is a form, not a code
- * change. The settings live under a prefix (default "delivery"), which is what lets
+ * Basic field mapping comes from Settings. The settings live under a prefix
+ * (default "delivery"), which is what lets
  * a second, fallback provider exist under "delivery.secondary" using this same code.
  *
  * Field mapping (Settings > Delivery), each key relative to the prefix:
@@ -45,13 +45,12 @@ class HttpDataProvider implements DataProvider
         private readonly SettingsService $settings,
         private readonly MsisdnService $msisdns,
         private readonly string $prefix = 'delivery',
-    ) {
-    }
+    ) {}
 
     /** Read a setting under this provider's prefix. */
     private function conf(string $key, mixed $default = null): mixed
     {
-        return $this->settings->get($this->prefix . '.' . $key, $default);
+        return $this->settings->get($this->prefix.'.'.$key, $default);
     }
 
     /**
@@ -64,7 +63,7 @@ class HttpDataProvider implements DataProvider
     {
         $product = $order->product;
 
-        $amount = (int) $order->selling_price_pesewas;
+        $amount = (int) $order->base_price_pesewas;
         if ($this->conf('amount_unit', 'pesewas') === 'cedis') {
             $amount = $amount / 100;
         }
@@ -74,10 +73,10 @@ class HttpDataProvider implements DataProvider
             (string) $this->conf('field_bundle', 'plan') => $product->provider_code,
             (string) $this->conf('field_amount', 'amount') => $amount,
             (string) $this->conf('field_reference', 'reference') => $order->reference,
-        ], fn ($v) => $v !== null && $v !== '');
+        ], fn ($v, $key) => $key !== '' && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH);
 
         $headers = match ($this->conf('auth_type', 'bearer')) {
-            'bearer' => ['Authorization' => 'Bearer ' . $this->maskFor('preview')],
+            'bearer' => ['Authorization' => 'Bearer '.$this->maskFor('preview')],
             'api_key' => [(string) $this->conf('auth_header', 'X-API-Key') => $this->maskFor('preview')],
             default => [],
         };
@@ -94,7 +93,7 @@ class HttpDataProvider implements DataProvider
         $endpoint = (string) $this->conf('endpoint', '');
 
         if ($endpoint === '') {
-            throw new DeliveryException('No delivery endpoint configured for ' . $this->prefix . '.', permanent: true);
+            throw new DeliveryException('No delivery endpoint configured for '.$this->prefix.'.', permanent: true);
         }
 
         if (blank($order->product->provider_code)) {
@@ -106,9 +105,14 @@ class HttpDataProvider implements DataProvider
             );
         }
 
+        if (filled($this->conf('field_amount', 'amount')) && $order->base_price_pesewas <= 0) {
+            throw new DeliveryException('Supplier cost is missing. No request sent.', permanent: true);
+        }
+
         $request = $this->buildRequest($order);
 
-        $client = Http::acceptJson()->timeout(45)->retry(2, 2000, throw: false);
+        // No automatic POST retry: a timeout does not prove the purchase failed.
+        $client = Http::acceptJson()->timeout(45);
 
         $client = match ($this->conf('auth_type', 'bearer')) {
             'bearer' => $client->withToken((string) $this->conf('auth_token')),
@@ -125,18 +129,13 @@ class HttpDataProvider implements DataProvider
             'provider' => $this->prefix,
             'order' => $order->reference,
             'status' => $response->status(),
-            'body' => $body,
         ]);
 
-        /* A 4xx means the upstream understood us and said no. Retrying an understood
-           refusal wastes time and, if it is a duplicate-send guard, risks a double
-           load. 5xx and timeouts are transient and worth a retry. */
-        if ($response->clientError()) {
-            throw new DeliveryException('Provider rejected the order: ' . $response->body(), permanent: true);
-        }
-
+        // Generic HTTP codes do not prove whether a purchase was accepted. A
+        // supplier-specific adapter must interpret duplicate/rate-limit responses.
         if ($response->failed()) {
-            throw new DeliveryException('Provider unavailable: HTTP ' . $response->status());
+            return ['state' => 'unknown', 'success' => false, 'reference' => null,
+                'message' => 'Supplier HTTP response needs reconciliation: '.$response->status()];
         }
 
         $actual = Arr::get($body, (string) $this->conf('success_path', 'status'));
@@ -147,13 +146,14 @@ class HttpDataProvider implements DataProvider
             : strcasecmp((string) $actual, $successValue) === 0;
 
         if (! $succeeded) {
-            return ['success' => false, 'reference' => null, 'message' => 'Provider returned: ' . json_encode($body)];
+            return ['state' => 'unknown', 'success' => false, 'reference' => null, 'message' => 'Supplier response needs contract-specific verification.'];
         }
 
         return [
-            'success' => true,
+            'state' => 'accepted',
+            'success' => false,
             'reference' => (string) Arr::get($body, (string) $this->conf('reference_path', 'reference'), ''),
-            'message' => null,
+            'message' => 'Supplier accepted the request; final delivery has not been verified.',
         ];
     }
 
@@ -166,7 +166,7 @@ class HttpDataProvider implements DataProvider
     {
         $token = (string) $this->conf('auth_token');
 
-        return $token === '' ? '(not set)' : str_repeat('*', 8) . substr($token, -4);
+        return $token === '' ? '(not set)' : str_repeat('*', 8).substr($token, -4);
     }
 
     /**

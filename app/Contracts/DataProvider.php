@@ -15,7 +15,13 @@ use App\Models\Order;
  */
 interface DataProvider
 {
-    /** @return array{success: bool, reference: ?string, message: ?string} */
+    /**
+     * Retryable means the supplier definitively did NOT accept a purchase.
+     * Unknown/accepted must be reconciled with the same supplier, never resubmitted.
+     * Legacy success is informational only; consumers require an explicit state.
+     *
+     * @return array{state?: string, success: bool, reference: ?string, message: ?string, provider?: string}
+     */
     public function deliver(Order $order): array;
 
     public function name(): string;

@@ -14,6 +14,13 @@ use Illuminate\View\View;
 
 class PortalController extends Controller
 {
+    public function track(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $validated = $request->validate(['reference' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9-]+$/']]);
+
+        return redirect()->route('portal.status', ['reference' => $validated['reference']]);
+    }
+
     public function home(): View
     {
         return view('portal.home');
@@ -32,9 +39,13 @@ class PortalController extends Controller
 
         if ($order->status === OrderStatus::Pending) {
             $payment = $payments->verify($reference);
+            $amount = filter_var($payment['amount'] ?? null, FILTER_VALIDATE_INT);
 
             if (($payment['status'] ?? '') === 'success'
-                && (int) ($payment['amount'] ?? 0) === $order->selling_price_pesewas) {
+                && ($payment['currency'] ?? '') === 'GHS'
+                && ($payment['reference'] ?? '') === $order->reference
+                && $amount !== false
+                && $amount === $order->selling_price_pesewas) {
                 /* The webhook usually wins this race; dispatch only if we did. */
                 if ($orders->markPaid($order, $reference)) {
                     DeliverBundleJob::dispatch($order->id);

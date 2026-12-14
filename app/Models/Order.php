@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DeliveryState;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Support\Money;
@@ -23,9 +24,10 @@ class Order extends Model
         'payment_reference', 'paid_at', 'delivered_at', 'failure_reason',
         'refunded_at', 'refund_reference', 'refund_reason',
         'delivery_attempts', 'provider_reference',
+        'delivery_state', 'delivery_provider', 'delivery_submitted_at', 'delivery_message',
     ];
 
-    protected $hidden = ['base_price_pesewas'];
+    protected $hidden = ['base_price_pesewas', 'delivery_message'];
 
     /* Mirror the DB default so counting attempts works before the first save. */
     protected $attributes = [
@@ -40,12 +42,34 @@ class Order extends Model
             'paid_at' => 'datetime',
             'delivered_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'delivery_state' => DeliveryState::class,
+            'delivery_submitted_at' => 'datetime',
         ];
     }
 
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function canRetryDelivery(): bool
+    {
+        return $this->paid_at !== null && $this->refunded_at === null
+            && in_array($this->status, [OrderStatus::Paid, OrderStatus::Failed], true)
+            && $this->hasNoUnresolvedDelivery();
+    }
+
+    public function canRefund(): bool
+    {
+        return $this->paid_at !== null && $this->refunded_at === null
+            && in_array($this->status, [OrderStatus::Paid, OrderStatus::Failed], true)
+            && $this->hasNoUnresolvedDelivery();
+    }
+
+    private function hasNoUnresolvedDelivery(): bool
+    {
+        return in_array($this->delivery_state, [DeliveryState::Rejected, DeliveryState::Retryable], true)
+            || ($this->delivery_state === null && (int) $this->delivery_attempts === 0);
     }
 
     public function product(): BelongsTo

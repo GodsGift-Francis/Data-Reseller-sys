@@ -6,6 +6,11 @@ use App\Jobs\PublishSocialPostJob;
 use App\Jobs\SendCampaignJob;
 use App\Models\Campaign;
 use App\Models\SocialPost;
+use App\Models\Order;
+use App\Enums\DeliveryState;
+use App\Enums\OrderStatus;
+use App\Jobs\ReconcileKorbaOrderJob;
+use App\Jobs\ReconcileDataSiteBuilderOrderJob;
 use Illuminate\Support\Facades\Schedule;
 
 /* Scheduled campaigns. Runs every minute; the queries are indexed and cheap. */
@@ -45,3 +50,29 @@ Schedule::command('reconcile', ['--date' => now()->subDay()->toDateString()])
     ->name('daily-reconcile');
 
 Schedule::command('provider:balance')->hourly()->name('float-check')->withoutOverlapping();
+
+/* Korba submissions are asynchronous. Reconcile by our transaction_id; never resubmit here. */
+Schedule::call(function (): void {
+    Order::query()
+        ->where('status', OrderStatus::Processing->value)
+        ->where('delivery_provider', 'korba')
+        ->whereIn('delivery_state', [DeliveryState::Accepted->value, DeliveryState::Unknown->value])
+        ->where('delivery_submitted_at', '<=', now()->subSeconds(20))
+        ->orderBy('delivery_submitted_at')
+        ->limit(25)
+        ->pluck('id')
+        ->each(fn (int $id) => ReconcileKorbaOrderJob::dispatch($id));
+})->everyMinute()->name('korba-order-reconciliation')->withoutOverlapping();
+
+/* Data Site Builder submissions use order-status polling; unknown submissions are never sent twice. */
+Schedule::call(function (): void {
+    Order::query()
+        ->where('status', OrderStatus::Processing->value)
+        ->where('delivery_provider', 'datasitebuilder')
+        ->whereIn('delivery_state', [DeliveryState::Accepted->value, DeliveryState::Unknown->value])
+        ->where('delivery_submitted_at', '<=', now()->subSeconds(20))
+        ->orderBy('delivery_submitted_at')
+        ->limit(25)
+        ->pluck('id')
+        ->each(fn (int $id) => ReconcileDataSiteBuilderOrderJob::dispatch($id));
+})->everyMinute()->name('datasitebuilder-order-reconciliation')->withoutOverlapping();

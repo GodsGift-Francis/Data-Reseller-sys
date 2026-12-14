@@ -25,15 +25,14 @@ class RefundService
     public function __construct(
         private readonly SettingsService $settings,
         private readonly SmsService $sms,
-    ) {
-    }
+    ) {}
 
     public function refund(Order $order, string $reason): Order
     {
         /* Callers vary (queue job with eager loads, Filament action without), so
            this service loads what it needs rather than trusting the caller to. With
            lazy loading set to throw off production, assuming otherwise is a crash. */
-        $order->loadMissing(['customer', 'product']);
+        $order->refresh()->loadMissing(['customer', 'product']);
 
         if ($order->refunded_at !== null) {
             return $order;   /* Idempotent. Refunding twice would be our loss. */
@@ -45,6 +44,10 @@ class RefundService
 
         if ($order->status === OrderStatus::Delivered) {
             throw new RuntimeException('Refusing to auto-refund a delivered order. Do it by hand.');
+        }
+
+        if (! $order->canRefund()) {
+            throw new RuntimeException('Delivery outcome is unresolved. Verify supplier status before refunding.');
         }
 
         $secret = $this->settings->get('payments.paystack_secret') ?: config('services.paystack.secret');
@@ -63,7 +66,7 @@ class RefundService
                 'body' => $response->json(),
             ]);
 
-            throw new RuntimeException('Paystack refused the refund: ' . $response->body());
+            throw new RuntimeException('Paystack refused the refund: '.$response->body());
         }
 
         DB::transaction(function () use ($order, $reason, $response): void {
@@ -87,8 +90,8 @@ class RefundService
         $this->sms->send(
             $order->customer->msisdn,
             "Datari: your {$order->product->volume_label} could not be delivered, so we have refunded GHS "
-            . number_format($order->selling_price_pesewas / 100, 2)
-            . ". It returns to your wallet within 24 hours. Ref {$order->reference}.",
+            .number_format($order->selling_price_pesewas / 100, 2)
+            .". It returns to your wallet within 24 hours. Ref {$order->reference}.",
         );
 
         return $order->fresh();

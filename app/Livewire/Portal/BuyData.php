@@ -13,6 +13,7 @@ use App\Services\OrderService;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class BuyData extends Component
@@ -27,6 +28,51 @@ class BuyData extends Component
 
     public ?string $error = null;
 
+    #[Locked]
+    public bool $reviewing = false;
+
+    #[Locked]
+    public ?int $reviewedPrice = null;
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['recipient', 'buyerName', 'productId', 'networkId'], true)) {
+            $this->reviewing = false;
+            $this->reviewedPrice = null;
+            $this->error = null;
+            $this->resetValidation();
+        }
+        if ($property === 'recipient') {
+            unset($this->detectedNetwork, $this->products, $this->selectedProduct);
+            $detected = $this->detectedNetwork;
+            if ($detected) {
+                if ($this->selectedProduct?->network_id !== $detected->id) {
+                    $this->productId = null;
+                    unset($this->selectedProduct);
+                }
+                $this->networkId = $detected->id;
+            }
+        }
+    }
+
+    public function browseNetwork(int $id): void
+    {
+        Network::active()->findOrFail($id);
+        $this->networkId = $id;
+        $this->productId = null;
+        $this->updated('networkId');
+        unset($this->products, $this->selectedProduct);
+    }
+
+    public function selectProduct(int $id): void
+    {
+        $product = $this->products->firstWhere('id', $id);
+        abort_unless($product, 404);
+        $this->productId = $product->id;
+        $this->updated('productId');
+        unset($this->selectedProduct);
+    }
+
     #[Computed]
     public function networks()
     {
@@ -34,26 +80,51 @@ class BuyData extends Component
     }
 
     /**
-     * Products are filtered to the recipient's network, not the buyer's choice of
-     * tab. The commonest costly mistake in this business is loading an MTN bundle
-     * onto a Telecel line, so the number decides the network, not the customer.
+     * Browsing is available before entering a phone number. Checkout still checks
+     * the recipient against the bundle's network on the server.
      */
     #[Computed]
     public function products()
     {
-        $msisdn = app(MsisdnService::class)->normalise($this->recipient);
-
-        $network = $msisdn !== '' ? Network::forMsisdn($msisdn) : null;
-
-        if (! $network) {
-            return collect();
-        }
-
         return Product::with('network')
             ->active()
-            ->where('network_id', $network->id)
-            ->orderBy('volume_mb')
+            ->whereHas('network', fn ($query) => $query->active())
+            ->when($this->networkId, fn ($query) => $query->where('network_id', $this->networkId))
+            ->orderBy('network_id')->orderBy('volume_mb')
             ->get();
+    }
+
+    #[Computed]
+    public function selectedProduct(): ?Product
+    {
+        return $this->productId ? Product::with('network')->active()
+            ->whereHas('network', fn ($query) => $query->active())->find($this->productId) : null;
+    }
+
+    public function review(MsisdnService $msisdns): void
+    {
+        $this->error = null;
+        $this->reviewing = false;
+        $this->validate([
+            'recipient' => ['required', 'string', 'max:30'],
+            'buyerName' => ['nullable', 'string', 'max:120'],
+            'productId' => ['required', 'integer'],
+        ]);
+        $number = $msisdns->normalise($this->recipient);
+        $product = $this->selectedProduct;
+        if (! $product || ! $number || Network::forMsisdn($number)?->id !== $product->network_id) {
+            $this->error = 'Choose an available bundle and enter a valid Ghana number on the same network.';
+            return;
+        }
+        $this->reviewedPrice = $product->selling_price_pesewas;
+        $this->reviewing = true;
+    }
+
+    public function editDetails(): void
+    {
+        $this->reviewing = false;
+        $this->reviewedPrice = null;
+        $this->error = null;
     }
 
     #[Computed]
@@ -67,6 +138,16 @@ class BuyData extends Component
     public function checkout(MsisdnService $msisdns, OrderService $orders, PaymentService $payments)
     {
         $this->error = null;
+
+        if (! $this->reviewing) {
+            $this->error = 'Review your bundle and recipient before continuing to payment.';
+            return null;
+        }
+
+        if (! $payments->isConfigured()) {
+            $this->error = 'Online payment is not available yet. Please contact support for help.';
+            return null;
+        }
 
         /* Creating a pending order costs nothing, which is exactly why it needs a
            limit: without one, anyone can spray thousands of them and poison every
@@ -94,7 +175,14 @@ class BuyData extends Component
             return null;
         }
 
-        $product = Product::with('network')->findOrFail($this->productId);
+        $product = Product::with('network')->active()
+            ->whereHas('network', fn ($query) => $query->active())->find($this->productId);
+
+        if (! $product || $product->selling_price_pesewas !== $this->reviewedPrice) {
+            $this->reviewing = false;
+            $this->error = 'This bundle has changed. Choose it again and review the current price.';
+            return null;
+        }
 
         /* The guard that stops the expensive mistake: bundle network must match the line. */
         $lineNetwork = Network::forMsisdn($msisdn);
@@ -119,7 +207,13 @@ class BuyData extends Component
             return null;
         }
 
-        $checkout = $payments->initialise($order, route('portal.callback'));
+        try {
+            $checkout = $payments->initialise($order, route('portal.callback'));
+        } catch (\Illuminate\Http\Client\RequestException|\Illuminate\Http\Client\ConnectionException $e) {
+            report($e);
+            $this->error = 'Payment could not be opened. No payment has been confirmed. Please try again later.';
+            return null;
+        }
 
         return redirect()->away($checkout['authorization_url']);
     }

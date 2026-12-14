@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\KorbaWebhookController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\UssdController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalController::class, 'home'])->name('portal.home');
+Route::get('/track', [PortalController::class, 'track'])->middleware('throttle:30,1')->name('portal.track');
 Route::get('/payment/callback', [PortalController::class, 'callback'])->name('portal.callback');
 Route::get('/order/{reference}', [PortalController::class, 'status'])->name('portal.status');
 
@@ -20,6 +22,11 @@ Route::get('/order/{reference}', [PortalController::class, 'status'])->name('por
  */
 Route::post('/webhooks/paystack', [PaymentWebhookController::class, 'paystack'])
     ->name('webhooks.paystack');
+
+/* Korba callbacks only trigger an authenticated status lookup; query status is never trusted. */
+Route::get('/webhooks/korba', [KorbaWebhookController::class, 'handle'])
+    ->middleware('throttle:60,1')
+    ->name('webhooks.korba');
 
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhooks/ussd', [UssdController::class, 'handle'])
