@@ -25,6 +25,7 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 550,
     ]);
+    $this->enableDataSiteBuilderTestMode($this->product);
 
     $this->customer = Customer::create(['msisdn' => '+233244123456']);
     $this->orders = app(OrderService::class);
@@ -44,6 +45,14 @@ it('accepts orders when the kill switch is on', function () {
     $order = $this->orders->place($this->customer, $this->product, '+233244123456');
 
     expect($order->reference)->toStartWith('SDG-');
+});
+
+it('keeps orders closed while mock delivery is selected', function () {
+    $this->settings->set('orders.enabled', true, 'orders');
+    $this->settings->set('delivery.driver', 'mock', 'delivery');
+
+    expect(fn () => $this->orders->place($this->customer, $this->product, '+233244123456'))
+        ->toThrow(OrdersClosedException::class);
 });
 
 it('stops taking orders once the daily cap is reached', function () {

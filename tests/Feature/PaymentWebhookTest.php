@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\Queue;
  * between that fact and someone giving themselves 50GB for free.
  */
 beforeEach(function () {
-    config()->set('services.paystack.secret', 'sk_test_secret');
-
     $network = Network::create(['code' => 'mtn', 'name' => 'MTN', 'msisdn_prefixes' => ['24']]);
 
     $this->product = Product::create([
@@ -29,6 +27,7 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 550,
     ]);
+    $this->enableDataSiteBuilderTestMode($this->product, 'sk_test_secret');
 
     $this->customer = Customer::create(['msisdn' => '+233244123456']);
 
@@ -80,7 +79,7 @@ it('refuses to deliver when the amount paid is less than the amount quoted', fun
 it('marks paid and queues delivery on a valid charge', function () {
     [$body, $headers] = signed([
         'event' => 'charge.success',
-        'data' => ['reference' => $this->order->reference, 'amount' => 550],
+        'data' => ['reference' => $this->order->reference, 'amount' => 550, 'status' => 'success', 'currency' => 'GHS'],
     ]);
 
     $this->call('POST', '/webhooks/paystack', [], [], [], [
@@ -97,7 +96,7 @@ it('marks paid and queues delivery on a valid charge', function () {
 it('is idempotent when Paystack replays the same webhook', function () {
     [$body, $headers] = signed([
         'event' => 'charge.success',
-        'data' => ['reference' => $this->order->reference, 'amount' => 550],
+        'data' => ['reference' => $this->order->reference, 'amount' => 550, 'status' => 'success', 'currency' => 'GHS'],
     ]);
 
     foreach (range(1, 3) as $ignored) {

@@ -14,7 +14,7 @@ use App\Services\WhatsAppService;
 beforeEach(function () {
     $network = Network::create(['code' => 'mtn', 'name' => 'MTN', 'msisdn_prefixes' => ['24']]);
 
-    Product::create([
+    $product = Product::create([
         'network_id' => $network->id,
         'sku' => 'MTN-1GB-30D',
         'name' => 'MTN 1GB',
@@ -23,15 +23,19 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 500,
     ]);
+    $this->enableDataSiteBuilderTestMode($product);
 
     /* The network and the payment gateway are stubbed. The state machine is not. */
     $this->mock(WhatsAppService::class, fn ($m) => $m->shouldReceive('sendText')->andReturnNull());
 
-    $this->mock(PaymentService::class, fn ($m) => $m->shouldReceive('initialise')->andReturn([
-        'authorization_url' => 'https://checkout.paystack.com/abc123',
-        'access_code' => 'abc123',
-        'reference' => 'ref',
-    ]));
+    $this->mock(PaymentService::class, function ($m) {
+        $m->shouldReceive('matchesDataSiteBuilderEnvironment')->with('test')->andReturnTrue();
+        $m->shouldReceive('initialise')->andReturn([
+            'authorization_url' => 'https://checkout.paystack.com/abc123',
+            'access_code' => 'abc123',
+            'reference' => 'ref',
+        ]);
+    });
 
     $this->service = app(WhatsAppConversationService::class);
 });

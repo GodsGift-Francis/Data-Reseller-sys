@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\Http;
  * how a data business dies in Ghana, so this is tested harder than the happy path.
  */
 beforeEach(function () {
-    config()->set('services.paystack.secret', 'sk_test_secret');
-
     $network = Network::create(['code' => 'mtn', 'name' => 'MTN', 'msisdn_prefixes' => ['24']]);
 
     $this->product = Product::create([
@@ -33,6 +31,7 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 550,
     ]);
+    $this->enableDataSiteBuilderTestMode($this->product, 'sk_test_secret');
 
     $this->customer = Customer::create(['msisdn' => '+233244123456']);
 

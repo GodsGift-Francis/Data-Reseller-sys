@@ -10,7 +10,7 @@ use App\Services\PaymentService;
 beforeEach(function () {
     $network = Network::create(['code' => 'mtn', 'name' => 'MTN', 'msisdn_prefixes' => ['24']]);
 
-    Product::create([
+    $product = Product::create([
         'network_id' => $network->id,
         'sku' => 'MTN-1GB-30D',
         'name' => 'MTN 1GB',
@@ -19,12 +19,16 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 500,
     ]);
+    $this->enableDataSiteBuilderTestMode($product);
 
-    $this->mock(PaymentService::class, fn ($m) => $m->shouldReceive('initialise')->andReturn([
-        'authorization_url' => 'https://checkout.paystack.com/x',
-        'access_code' => 'x',
-        'reference' => 'x',
-    ]));
+    $this->mock(PaymentService::class, function ($m) {
+        $m->shouldReceive('matchesDataSiteBuilderEnvironment')->with('test')->andReturnTrue();
+        $m->shouldReceive('initialise')->andReturn([
+            'authorization_url' => 'https://checkout.paystack.com/x',
+            'access_code' => 'x',
+            'reference' => 'x',
+        ]);
+    });
 });
 
 it('opens a session and keeps it open', function () {

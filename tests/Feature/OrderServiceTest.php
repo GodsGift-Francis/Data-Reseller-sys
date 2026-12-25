@@ -21,6 +21,7 @@ beforeEach(function () {
         'base_price_pesewas' => 400,
         'selling_price_pesewas' => 550,
     ]);
+    $this->enableDataSiteBuilderTestMode($this->product);
 
     $this->customer = Customer::create(['msisdn' => '+233244123456']);
     $this->service = app(OrderService::class);
