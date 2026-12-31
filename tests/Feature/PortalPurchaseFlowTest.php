@@ -59,6 +59,13 @@ class PortalPurchaseFlowTest extends TestCase
             ->assertDontSee('GHS 5.50')->set('bundleSearch', 'MTN')->assertSee('GHS 5.50');
     }
 
+    public function test_filters_can_be_cleared(): void
+    {
+        Livewire::test(BuyData::class)->call('browseNetwork', $this->bundle->network_id)
+            ->set('bundleSearch', 'no matching bundle')->assertSee('Clear filters')
+            ->call('clearFilters')->assertSet('networkId', null)->assertSet('bundleSearch', '')
+            ->assertSee('GHS 5.50')->assertDontSee('Clear filters');
+    }
     public function test_size_search_matches_exact_volume(): void
     {
         Product::create([

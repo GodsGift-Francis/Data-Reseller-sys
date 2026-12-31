@@ -83,6 +83,14 @@ class BuyData extends Component
         unset($this->products, $this->selectedProduct);
     }
 
+    public function clearFilters(): void
+    {
+        $this->networkId = null;
+        $this->bundleSearch = '';
+        $this->productId = null;
+        $this->updated('networkId');
+        unset($this->products, $this->selectedProduct);
+    }
     public function selectProduct(int $id): void
     {
         $product = $this->products->firstWhere('id', $id);
