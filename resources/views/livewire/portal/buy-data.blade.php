@@ -17,6 +17,10 @@
                         @class(['rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-emerald-600', 'border-emerald-700 bg-emerald-700 text-white' => $networkId === $network->id, 'border-slate-200 text-slate-600 hover:border-emerald-600' => $networkId !== $network->id])>{{ $network->name }}</button>
                 @endforeach
             </div>
+            <div class="mb-5">
+                <label for="bundle-search" class="block text-sm font-medium text-slate-700">Search bundles</label>
+                <input id="bundle-search" type="search" maxlength="80" wire:model.live.debounce.400ms="bundleSearch" placeholder="Try MTN or 5GB" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">
+            </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 @forelse ($this->products as $product)
                     <button type="button" wire:key="bundle-{{ $product->id }}" wire:click="selectProduct({{ $product->id }})" aria-pressed="{{ $productId === $product->id ? 'true' : 'false' }}"

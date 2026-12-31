@@ -32,6 +32,8 @@ class BuyData extends Component
 
     public ?int $productId = null;
 
+    public string $bundleSearch = '';
+
     public string $recipient = '';
 
     public string $buyerName = '';
@@ -46,6 +48,12 @@ class BuyData extends Component
 
     public function updated(string $property): void
     {
+        if ($property === 'bundleSearch') {
+            $this->productId = null;
+            $this->reviewing = false;
+            $this->reviewedPrice = null;
+            unset($this->products, $this->selectedProduct);
+        }
         if (in_array($property, ['recipient', 'buyerName', 'productId', 'networkId'], true)) {
             $this->reviewing = false;
             $this->reviewedPrice = null;
@@ -69,6 +77,7 @@ class BuyData extends Component
     {
         Network::active()->findOrFail($id);
         $this->networkId = $id;
+        $this->bundleSearch = '';
         $this->productId = null;
         $this->updated('networkId');
         unset($this->products, $this->selectedProduct);
@@ -100,6 +109,13 @@ class BuyData extends Component
             ->active()
             ->whereHas('network', fn ($query) => $query->active())
             ->when($this->networkId, fn ($query) => $query->where('network_id', $this->networkId))
+            ->when(trim($this->bundleSearch) !== '', function ($query): void {
+                $term = mb_strtolower(trim($this->bundleSearch));
+                $query->where(function ($query) use ($term): void {
+                    $query->whereRaw('LOWER(name) LIKE ?', ['%'.$term.'%'])
+                        ->orWhereHas('network', fn ($network) => $network->whereRaw('LOWER(name) LIKE ?', ['%'.$term.'%']));
+                });
+            })
             ->orderBy('network_id')->orderBy('volume_mb')
             ->get();
     }

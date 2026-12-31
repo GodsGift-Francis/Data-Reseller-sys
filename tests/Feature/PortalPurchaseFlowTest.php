@@ -52,6 +52,13 @@ class PortalPurchaseFlowTest extends TestCase
         Livewire::test(BuyData::class)->assertDontSee('MTN delivery may take longer today.');
     }
 
+    public function test_bundle_search_filters_and_clears_selection(): void
+    {
+        Livewire::test(BuyData::class)->call('selectProduct', $this->bundle->id)
+            ->set('bundleSearch', 'no matching bundle')->assertSet('productId', null)
+            ->assertDontSee('GHS 5.50')->set('bundleSearch', 'MTN')->assertSee('GHS 5.50');
+    }
+
     public function test_review_is_required_and_recipient_change_invalidates_review(): void
     {
         $screen = Livewire::test(BuyData::class)->call('checkout')
