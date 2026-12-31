@@ -92,6 +92,13 @@ class BuyData extends Component
         unset($this->selectedProduct);
     }
 
+    public function clearSelection(): void
+    {
+        $this->productId = null;
+        $this->updated('productId');
+        unset($this->selectedProduct);
+    }
+
     #[Computed]
     public function networks()
     {

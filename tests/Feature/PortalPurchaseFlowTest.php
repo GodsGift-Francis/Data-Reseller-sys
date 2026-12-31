@@ -71,6 +71,13 @@ class PortalPurchaseFlowTest extends TestCase
             ->set('bundleSearch', '15000 MB')->assertSee('GHS 50.00')->assertDontSee('GHS 5.50');
     }
 
+    public function test_selected_bundle_can_be_cleared(): void
+    {
+        Livewire::test(BuyData::class)->call('selectProduct', $this->bundle->id)
+            ->assertSee('Selected bundle')->call('clearSelection')
+            ->assertSet('productId', null)->assertDontSee('Clear selection');
+    }
+
     public function test_review_is_required_and_recipient_change_invalidates_review(): void
     {
         $screen = Livewire::test(BuyData::class)->call('checkout')
