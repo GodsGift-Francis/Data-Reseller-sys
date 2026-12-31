@@ -59,6 +59,18 @@ class PortalPurchaseFlowTest extends TestCase
             ->assertDontSee('GHS 5.50')->set('bundleSearch', 'MTN')->assertSee('GHS 5.50');
     }
 
+    public function test_size_search_matches_exact_volume(): void
+    {
+        Product::create([
+            'network_id' => $this->bundle->network_id, 'sku' => 'MTN-15GB',
+            'name' => 'MTN 15GB', 'volume_mb' => 15000,
+            'base_price_pesewas' => 4000, 'selling_price_pesewas' => 5000,
+        ]);
+        Livewire::test(BuyData::class)->set('bundleSearch', '1 GB')
+            ->assertSee('GHS 5.50')->assertDontSee('GHS 50.00')
+            ->set('bundleSearch', '15000 MB')->assertSee('GHS 50.00')->assertDontSee('GHS 5.50');
+    }
+
     public function test_review_is_required_and_recipient_change_invalidates_review(): void
     {
         $screen = Livewire::test(BuyData::class)->call('checkout')

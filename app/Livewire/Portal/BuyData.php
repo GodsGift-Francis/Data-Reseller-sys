@@ -111,6 +111,11 @@ class BuyData extends Component
             ->when($this->networkId, fn ($query) => $query->where('network_id', $this->networkId))
             ->when(trim($this->bundleSearch) !== '', function ($query): void {
                 $term = mb_strtolower(trim($this->bundleSearch));
+                if (preg_match('/^(\d+(?:\.\d+)?)\s*(gb|mb)$/i', $term, $size)) {
+                    $volume = (int) round((float) $size[1] * (strtolower($size[2]) === 'gb' ? 1000 : 1));
+                    $query->where('volume_mb', $volume);
+                    return;
+                }
                 $query->where(function ($query) use ($term): void {
                     $query->whereRaw('LOWER(name) LIKE ?', ['%'.$term.'%'])
                         ->orWhereHas('network', fn ($network) => $network->whereRaw('LOWER(name) LIKE ?', ['%'.$term.'%']));
