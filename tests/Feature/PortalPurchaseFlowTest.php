@@ -36,6 +36,13 @@ class PortalPurchaseFlowTest extends TestCase
         Livewire::test(BuyData::class)->assertDontSee('GHS 5.50');
     }
 
+    public function test_browse_only_notice_is_shown_when_delivery_is_unavailable(): void
+    {
+        app(\App\Services\SettingsService::class)->set('delivery.driver', 'mock');
+        Livewire::test(BuyData::class)->assertSee('Online ordering is temporarily unavailable')
+            ->assertSee('GHS 5.50');
+    }
+
     public function test_review_is_required_and_recipient_change_invalidates_review(): void
     {
         $screen = Livewire::test(BuyData::class)->call('checkout')

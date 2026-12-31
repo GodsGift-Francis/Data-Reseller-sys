@@ -1,4 +1,7 @@
 <div class="space-y-6" id="bundles">
+    @if (! $this->orderingAvailable)
+        <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">You can browse bundles now. Online ordering is temporarily unavailable. Please check back later.</p>
+    @endif
     <ol class="flex flex-wrap gap-3 text-sm font-medium text-slate-500" aria-label="Purchase steps">
         <li class="text-emerald-700">1. Choose a bundle</li><li>/</li><li>2. Review details</li><li>/</li><li>3. Pay securely</li>
     </ol>

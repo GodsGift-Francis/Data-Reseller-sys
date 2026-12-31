@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Services\MsisdnService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -18,6 +19,15 @@ use Livewire\Component;
 
 class BuyData extends Component
 {
+    #[Computed]
+    public function orderingAvailable(): bool
+    {
+        $settings = app(SettingsService::class);
+
+        return (bool) $settings->get('orders.enabled', true)
+            && in_array($settings->get('delivery.driver', 'mock'), ['korba', 'datasitebuilder'], true);
+    }
+
     public ?int $networkId = null;
 
     public ?int $productId = null;
