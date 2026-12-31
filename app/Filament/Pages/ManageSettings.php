@@ -43,6 +43,7 @@ class ManageSettings extends Page implements HasForms
     {
         $this->form->fill([
             'business_name' => $settings->get('business.name', 'Datari'),
+            'business_delivery_notice' => $settings->get('business.delivery_notice', ''),
             'business_ussd' => $settings->get('business.ussd', '*415*13*1226#'),
             'business_whatsapp' => $settings->get('business.whatsapp', '+233537054673'),
             'whatsapp_enabled' => (bool) $settings->get('whatsapp.enabled', false),
@@ -81,6 +82,8 @@ class ManageSettings extends Page implements HasForms
                 Tabs::make()->tabs([
                     Tabs\Tab::make('Business')->schema([
                         TextInput::make('business_name')->required(),
+                        TextInput::make('business_delivery_notice')->label('Customer delivery notice')->maxLength(240)
+                            ->helperText('Shown above the bundle list. Leave blank to hide it.'),
                         TextInput::make('business_ussd')->label('USSD code')->required(),
                         TextInput::make('business_whatsapp')->label('WhatsApp number')->required(),
                     ]),
@@ -292,6 +295,7 @@ class ManageSettings extends Page implements HasForms
         $state = $this->form->getState();
 
         $settings->set('business.name', $state['business_name']);
+        $settings->set('business.delivery_notice', $state['business_delivery_notice'] ?? '');
         $settings->set('business.ussd', $state['business_ussd']);
         $settings->set('business.whatsapp', $state['business_whatsapp']);
         $settings->set('whatsapp.enabled', (bool) ($state['whatsapp_enabled'] ?? false), 'whatsapp');

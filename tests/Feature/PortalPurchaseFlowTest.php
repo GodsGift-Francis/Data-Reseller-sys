@@ -43,6 +43,15 @@ class PortalPurchaseFlowTest extends TestCase
             ->assertSee('GHS 5.50');
     }
 
+    public function test_customer_delivery_notice_is_optional(): void
+    {
+        $settings = app(\App\Services\SettingsService::class);
+        $settings->set('business.delivery_notice', 'MTN delivery may take longer today.');
+        Livewire::test(BuyData::class)->assertSee('MTN delivery may take longer today.');
+        $settings->set('business.delivery_notice', '');
+        Livewire::test(BuyData::class)->assertDontSee('MTN delivery may take longer today.');
+    }
+
     public function test_review_is_required_and_recipient_change_invalidates_review(): void
     {
         $screen = Livewire::test(BuyData::class)->call('checkout')

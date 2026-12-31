@@ -1,4 +1,7 @@
 <div class="space-y-6" id="bundles">
+    @if (settings('business.delivery_notice'))
+        <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">{{ settings('business.delivery_notice') }}</p>
+    @endif
     @if (! $this->orderingAvailable)
         <p class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">You can browse bundles now. Online ordering is temporarily unavailable. Please check back later.</p>
     @endif
