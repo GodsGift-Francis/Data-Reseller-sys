@@ -1,8 +1,21 @@
+# Datari production stack. Runs from the GENERATED app directory
+# (bootstrap.sh output) — see DEPLOY.md. Only the web port is published, and
+# only on loopback: Caddy on the host terminates TLS and reverse-proxies to
+# 127.0.0.1:8080. Docker-published ports bypass UFW, so binding 0.0.0.0 here
+# would expose the full app (admin included) over plain HTTP.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
+      target: app
     restart: unless-stopped
     env_file: .env
     volumes:
@@ -11,23 +24,33 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
+    logging: *default-logging
 
   web:
-    image: nginx:1.27-alpine
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: web
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
+      # Config is mounted so it can be tweaked without a rebuild. public/ is
+      # NOT mounted: the image carries the built Vite/Filament assets, and a
+      # host mount would shadow them with whatever the checkout has.
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./public:/var/www/html/public:ro
+      # Read-only so public/storage (symlink in the image) resolves to uploads.
+      - ./storage:/var/www/html/storage:ro
     depends_on:
       - app
+    logging: *default-logging
 
   worker:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
+      target: app
     restart: unless-stopped
     env_file: .env
     command: supervisord -c /etc/supervisor/supervisord.conf
@@ -37,6 +60,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Horizon gets up to an hour to finish in-flight jobs (supervisor
+    # stopwaitsecs=3600); compose must not SIGKILL it sooner on deploy.
+    stop_grace_period: 3700s
+    logging: *default-logging
 
   db:
     image: postgres:16-alpine
@@ -44,20 +73,49 @@ services:
     environment:
       POSTGRES_DB: ${DB_DATABASE:-datari}
       POSTGRES_USER: ${DB_USERNAME:-datari}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      # No default: a known database password in a public repo is a breach
+      # waiting for a port to open. Set DB_PASSWORD in .env.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-datari}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-datari} -d ${DB_DATABASE:-datari}"]
       interval: 5s
+      timeout: 3s
       retries: 10
+      start_period: 10s
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: redis-server --appendonly yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-512mb}
+    # noeviction on purpose: queues/sessions must never silently evict.
+    # Better to fail loudly than lose a paid order's delivery job.
+    # REDIS_PASSWORD is optional (no port is published); if set, the app's
+    # REDIS_PASSWORD in .env must match — env_file already gives it both.
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --appendonly yes
+        --maxmemory "$$REDIS_MAXMEMORY"
+        --maxmemory-policy noeviction
+        $${REDIS_PASSWORD:+--requirepass "$$REDIS_PASSWORD"}
     volumes:
       - redisdata:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          redis-cli $${REDIS_PASSWORD:+-a "$$REDIS_PASSWORD" --no-auth-warning} ping | grep -q PONG
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    logging: *default-logging
 
 volumes:
   pgdata:

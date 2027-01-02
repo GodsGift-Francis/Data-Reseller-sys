@@ -1,0 +1,37 @@
+# Secrets must never enter an image layer. Runtime config comes from
+# env_file in docker-compose.yml, not from a baked-in .env.
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# VCS / CI / editor junk
+.git
+.github
+.idea
+.vscode
+*.log
+.DS_Store
+
+# Dependencies are installed inside the image from the lock files.
+vendor
+node_modules
+
+# Built on the Node stage of the Dockerfile; a stale host build must not win.
+public/build
+public/hot
+public/storage
+
+# Runtime state lives in volumes, never in the image.
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/public/*
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
+
+# Not needed at runtime.
+tests
+phpunit.xml
+SPRINT1-PREP.md

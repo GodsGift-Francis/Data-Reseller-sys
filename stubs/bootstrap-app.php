@@ -1,13 +1,19 @@
 <?php
 
 /*
- * This replaces the stock bootstrap/app.php. The only change from Laravel's default
- * is the CSRF exclusion for the two webhook routes.
+ * This replaces the stock bootstrap/app.php. Two changes from Laravel's default:
+ *
+ * 1. CSRF exclusion for the webhook routes.
+ * 2. Trusted proxies, so that behind Caddy (TLS) -> nginx -> php-fpm Laravel
+ *    sees the real client IP and https scheme. See App\Support\TrustedProxies
+ *    for the defaults and the TRUSTED_PROXIES override.
  */
 
+use App\Support\TrustedProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhooks/whatsapp',
             'webhooks/ussd',
         ]);
+
+        $middleware->trustProxies(
+            at: TrustedProxies::parse(env('TRUSTED_PROXIES')),
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
