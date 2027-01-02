@@ -40,11 +40,24 @@ class OrderService
         }
 
         /* Sprint 6 blast-radius cap. During soft launch a bug must not be able to
-           drain the float overnight, so the number of new orders per day is bounded.
-           0 means no cap. */
+           drain the float overnight, so the number of orders per day is bounded.
+           0 means no cap.
+           F5 decision: the cap counts money-at-risk orders only — paid today and
+           still paid/processing/delivered. Pending checkouts never touched the
+           float, and refunded/failed orders gave the money back, so neither may
+           close the shop. (A burst of abandoned pendings closing sales was the
+           old behaviour; float protection is the point of the cap.) */
         $cap = (int) $this->settings->get('orders.daily_cap', 0);
 
-        if ($cap > 0 && Order::whereDate('created_at', today())->count() >= $cap) {
+        $moneyAtRiskToday = Order::whereDate('paid_at', today())
+            ->whereIn('status', [
+                OrderStatus::Paid->value,
+                OrderStatus::Processing->value,
+                OrderStatus::Delivered->value,
+            ])
+            ->count();
+
+        if ($cap > 0 && $moneyAtRiskToday >= $cap) {
             throw new OrdersClosedException('We have hit today\'s order limit. Please try again tomorrow.');
         }
 
@@ -113,24 +126,66 @@ class OrderService
         });
     }
 
-    public function markDelivered(Order $order): Order
+    /**
+     * Conditional like markPaid: the provider webhook, the status poller and a
+     * retried delivery job can all try to resolve the same order in the same
+     * second. Only the caller that flips the row gets true, and only that
+     * caller sends the SMS / triggers the refund.
+     */
+    public function markDelivered(Order $order, ?string $providerReference = null, ?string $provider = null): bool
     {
-        $order->update([
-            'status' => OrderStatus::Delivered,
-            'delivered_at' => now(),
-        ]);
+        $transitioned = Order::whereKey($order->getKey())
+            ->whereIn('status', [OrderStatus::Paid->value, OrderStatus::Processing->value])
+            ->update(array_filter([
+                'status' => OrderStatus::Delivered->value,
+                'delivered_at' => now(),
+                'provider_reference' => $providerReference,
+                'delivery_provider' => $provider,
+            ], fn ($v) => $v !== null));
 
-        return $order->fresh();
+        if ($transitioned > 0) {
+            $order->refresh();
+        }
+
+        return $transitioned > 0;
     }
 
-    public function markFailed(Order $order, string $reason): Order
+    public function markFailed(Order $order, string $reason): bool
     {
-        $order->update([
-            'status' => OrderStatus::Failed,
-            'failure_reason' => $reason,
-        ]);
+        $transitioned = Order::whereKey($order->getKey())
+            ->whereIn('status', [
+                OrderStatus::Paid->value,
+                OrderStatus::Processing->value,
+            ])
+            ->update([
+                'status' => OrderStatus::Failed->value,
+                'failure_reason' => $reason,
+            ]);
 
-        return $order->fresh();
+        if ($transitioned > 0) {
+            $order->refresh();
+        }
+
+        return $transitioned > 0;
+    }
+
+    /** Provider accepted; final confirmation is still outstanding. */
+    public function markProcessing(Order $order, ?string $providerReference = null, ?string $provider = null): bool
+    {
+        $transitioned = Order::whereKey($order->getKey())
+            ->whereIn('status', [OrderStatus::Paid->value, OrderStatus::Processing->value])
+            ->update(array_filter([
+                'status' => OrderStatus::Processing->value,
+                'provider_reference' => $providerReference,
+                'delivery_provider' => $provider,
+                'delivery_accepted_at' => $order->delivery_accepted_at ?? now(),
+            ], fn ($v) => $v !== null));
+
+        if ($transitioned > 0) {
+            $order->refresh();
+        }
+
+        return $transitioned > 0;
     }
 
     /** DTR-8UPPERCASE. Short enough to read aloud over the phone. */

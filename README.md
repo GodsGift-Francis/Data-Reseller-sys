@@ -35,7 +35,8 @@ codebase and shares auth, database, design system, settings and user management.
 Read **AUDIT.md**. It lists the eight bugs found and fixed in the audit pass, the
 security decisions, and the ten upgrades worth doing next, in order.
 
-| Delivery: configurable HTTP reseller provider, auto-refund on permanent failure | built |
+| Delivery: configurable HTTP reseller provider, async accept→poll/webhook confirmation, auto-refund on permanent failure/timeout | built |
+| Failover safety: never after accept, empty-float (402) fails over, bad orders never shopped around | built, test-enforced |
 | Refunds: automatic, idempotent, SMS-notified, removed from revenue | built |
 | USSD: `*415*13*1226#` served by the same state machine as WhatsApp | built |
 | SMS confirmations (Arkesel) | built |
@@ -54,22 +55,24 @@ each in **GO-LIVE.md**. The tooling those sprints need is built in:
 | `./verify.sh` | 0 | Pint, PHPStan, fresh migrate, tests, in one gate |
 | `php artisan delivery:test {sku} {number} --dry/--live` | 1, 4 | Fire the provider directly, no payment, to validate the upstream |
 | `php artisan paystack:simulate {ref}` | 2 | Signed test webhook to the local endpoint, no tunnel needed |
-| Mock outcome setting | 4 | Rehearse permanent/transient/soft failures and watch auto-refund fire |
+| Mock outcome setting | 4 | Rehearse permanent/transient/soft failures and async processing/timeout; watch auto-refund fire |
 | `php artisan reconcile` | 5 | Diff Paystack charges against orders; flag money without fulfilment |
 | `php artisan provider:balance` | 5 | Alert before the upstream float runs dry |
 | Kill switch + daily cap (Settings > Orders) | 6 | Halt orders instantly; bound the blast radius |
-| `failover` driver + `delivery.secondary.*` | 7 | Fall through to a second upstream on an outage |
+| `failover` driver + `delivery.secondary.*` | 7 | Fall through to a second upstream on outage/empty float, never after accept |
 
 ## Before you take a single live cedi
 
 The delivery driver defaults to **mock**, which returns success without loading
 anything. That default is deliberate. Two things must happen first, in this order:
 
-1. **Catalogue > Cost prices**: fill in the cost and the provider code for all 30
-   bundles. Without costs, every profit figure is wrong. Without provider codes,
-   delivery fails permanently.
-2. **Settings > Delivery**: switch the driver to `http`, point it at your reseller,
-   and watch one real bundle land on a real phone.
+1. **Catalogue > Cost prices**: fill in the cost, provider code, and provider
+   network value (where the provider needs one, e.g. DataHub `networkKey`) for
+   all 30 bundles. Without costs, every profit figure is wrong. Without
+   provider codes, delivery fails permanently.
+2. **Settings > Delivery**: switch the driver to `http`, point it at your
+   reseller, map the async status values + status endpoint/webhook secret, and
+   watch one real bundle land on a real phone.
 
 Then read **DEPLOY.md** and work the checklist. Then switch Paystack to live keys.
 

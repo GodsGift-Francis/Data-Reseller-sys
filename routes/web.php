@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DeliveryWebhookController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PortalController;
@@ -20,6 +21,13 @@ Route::get('/order/{reference}', [PortalController::class, 'status'])->name('por
  */
 Route::post('/webhooks/paystack', [PaymentWebhookController::class, 'paystack'])
     ->name('webhooks.paystack');
+
+/* Async delivery confirmation. Signed with the per-provider webhook secret
+   from Settings > Delivery; unsigned events are rejected, never resolved. */
+Route::post('/webhooks/delivery/{provider}', [DeliveryWebhookController::class, 'handle'])
+    ->whereIn('provider', ['primary', 'secondary'])
+    ->middleware('throttle:300,1')
+    ->name('webhooks.delivery');
 
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhooks/ussd', [UssdController::class, 'handle'])

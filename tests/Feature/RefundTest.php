@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Enums\OrderStatus;
 use App\Exceptions\DeliveryException;
 use App\Jobs\DeliverBundleJob;
@@ -10,8 +11,10 @@ use App\Models\Customer;
 use App\Models\Network;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\DeliveryResolutionService;
 use App\Services\OrderService;
 use App\Services\RefundService;
+use App\Services\SettingsService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\Http;
 
@@ -55,6 +58,16 @@ it('refunds automatically when the provider permanently rejects the order', func
             throw new DeliveryException('Bundle withdrawn by the network.', permanent: true);
         }
 
+        public function checkStatus(Order $order): array
+        {
+            return ['state' => DeliveryState::Failed, 'success' => false, 'reference' => null, 'message' => 'stub', 'provider' => 'stub', 'permanent' => true, 'failoverable' => false];
+        }
+
+        public function key(): string
+        {
+            return 'stub';
+        }
+
         public function name(): string
         {
             return 'stub';
@@ -64,8 +77,8 @@ it('refunds automatically when the provider permanently rejects the order', func
     (new DeliverBundleJob($this->order->id))->handle(
         app(DataProvider::class),
         app(OrderService::class),
-        app(RefundService::class),
-        app(SmsService::class),
+        app(DeliveryResolutionService::class),
+        app(SettingsService::class),
     );
 
     $order = $this->order->fresh();

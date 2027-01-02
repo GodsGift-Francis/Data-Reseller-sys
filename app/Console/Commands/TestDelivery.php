@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
@@ -126,11 +127,25 @@ class TestDelivery extends Command
             return self::FAILURE;
         }
 
-        if ($result['success']) {
+        if ($result['state'] === DeliveryState::Processing) {
+            $order->update([
+                'status' => OrderStatus::Processing,
+                'provider_reference' => $result['reference'] ?? null,
+                'delivery_provider' => $result['provider'],
+                'delivery_accepted_at' => now(),
+            ]);
+            $this->warn('Accepted by the provider, not yet confirmed. Provider reference: '.($result['reference'] ?: 'none'));
+            $this->line('The poller/webhook will confirm it; watch the order in admin and check the phone.');
+
+            return self::SUCCESS;
+        }
+
+        if ($result['state'] === DeliveryState::Delivered) {
             $order->update([
                 'status' => OrderStatus::Delivered,
                 'delivered_at' => now(),
                 'provider_reference' => $result['reference'] ?? null,
+                'delivery_provider' => $result['provider'],
             ]);
             $this->info('Delivered. Provider reference: '.($result['reference'] ?: 'none'));
             $this->line('Now check the phone. If the bundle landed, Sprint 1 is done.');

@@ -31,8 +31,16 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $refunded_at
  * @property string|null $refund_reference
  * @property string|null $refund_reason
+ * @property int $refund_attempts
+ * @property Carbon|null $refund_last_attempt_at
+ * @property Carbon|null $refund_alerted_at
+ * @property Carbon|null $refund_delay_notified_at
  * @property int $delivery_attempts
  * @property string|null $provider_reference
+ * @property string|null $delivery_provider
+ * @property Carbon|null $delivery_accepted_at
+ * @property Carbon|null $delivery_checked_at
+ * @property int $delivery_poll_attempts
  * @property-read Money $selling_price
  * @property-read int $margin_pesewas
  * @property-read Customer $customer
@@ -48,8 +56,10 @@ class Order extends Model
         'reference', 'customer_id', 'product_id', 'recipient_msisdn',
         'status', 'channel', 'base_price_pesewas', 'selling_price_pesewas',
         'payment_reference', 'paid_at', 'delivered_at', 'failure_reason',
-        'refunded_at', 'refund_reference', 'refund_reason',
-        'delivery_attempts', 'provider_reference',
+        'refunded_at', 'refund_reference', 'refund_reason', 'refund_attempts',
+        'refund_last_attempt_at', 'refund_alerted_at', 'refund_delay_notified_at',
+        'delivery_attempts', 'provider_reference', 'delivery_provider',
+        'delivery_accepted_at', 'delivery_checked_at', 'delivery_poll_attempts',
     ];
 
     protected $hidden = ['base_price_pesewas'];
@@ -57,6 +67,8 @@ class Order extends Model
     /* Mirror the DB default so counting attempts works before the first save. */
     protected $attributes = [
         'delivery_attempts' => 0,
+        'delivery_poll_attempts' => 0,
+        'refund_attempts' => 0,
     ];
 
     protected function casts(): array
@@ -67,6 +79,11 @@ class Order extends Model
             'paid_at' => 'datetime',
             'delivered_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'delivery_accepted_at' => 'datetime',
+            'delivery_checked_at' => 'datetime',
+            'refund_last_attempt_at' => 'datetime',
+            'refund_alerted_at' => 'datetime',
+            'refund_delay_notified_at' => 'datetime',
         ];
     }
 

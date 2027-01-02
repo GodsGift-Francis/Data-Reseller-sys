@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ use Throwable;
  */
 class HealthController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(SettingsService $settings): JsonResponse
     {
         $checks = [];
 
@@ -44,9 +45,21 @@ class HealthController extends Controller
         $stuck = 0;
 
         try {
-            $stuck = Order::whereIn('status', [OrderStatus::Paid->value, OrderStatus::Processing->value])
-                ->where('paid_at', '<', now()->subMinutes(10))
-                ->whereNull('refunded_at')
+            /* Paid-but-never-started is stuck after 10 minutes. Processing is
+               only stuck once it outlives the async confirmation timeout —
+               slow-but-accepted is normal for these providers. */
+            $pollTimeout = max(1, (int) $settings->get('delivery.poll_timeout_minutes', 90));
+
+            $stuck = Order::whereNull('refunded_at')
+                ->where(function ($query) use ($pollTimeout): void {
+                    $query->where(function ($q): void {
+                        $q->where('status', OrderStatus::Paid->value)
+                            ->where('paid_at', '<', now()->subMinutes(10));
+                    })->orWhere(function ($q) use ($pollTimeout): void {
+                        $q->where('status', OrderStatus::Processing->value)
+                            ->where('delivery_accepted_at', '<', now()->subMinutes($pollTimeout));
+                    });
+                })
                 ->count();
         } catch (Throwable $e) {
             // database check above already reported this

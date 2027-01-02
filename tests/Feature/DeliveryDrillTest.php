@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Exceptions\DeliveryException;
 use App\Models\Order;
 use App\Services\Providers\FailoverDataProvider;
@@ -49,6 +50,16 @@ it('failover tries the next provider when the first is unavailable', function ()
             throw new DeliveryException('down');   /* transient */
         }
 
+        public function checkStatus(Order $order): array
+        {
+            return $this->deliver($order);
+        }
+
+        public function key(): string
+        {
+            return 'down';
+        }
+
         public function name(): string
         {
             return 'down';
@@ -59,7 +70,17 @@ it('failover tries the next provider when the first is unavailable', function ()
     {
         public function deliver(Order $order): array
         {
-            return ['success' => true, 'reference' => 'OK-1', 'message' => null];
+            return ['state' => DeliveryState::Delivered, 'success' => true, 'reference' => 'OK-1', 'message' => null, 'provider' => 'up', 'permanent' => false, 'failoverable' => false];
+        }
+
+        public function checkStatus(Order $order): array
+        {
+            return $this->deliver($order);
+        }
+
+        public function key(): string
+        {
+            return 'up';
         }
 
         public function name(): string
@@ -85,6 +106,16 @@ it('failover does not shop a permanent failure around', function () {
             throw new DeliveryException('bad number', permanent: true);
         }
 
+        public function checkStatus(Order $order): array
+        {
+            return $this->deliver($order);
+        }
+
+        public function key(): string
+        {
+            return 'primary';
+        }
+
         public function name(): string
         {
             return 'primary';
@@ -99,7 +130,17 @@ it('failover does not shop a permanent failure around', function () {
         {
             $this->counter->calls++;
 
-            return ['success' => true, 'reference' => 'x', 'message' => null];
+            return ['state' => DeliveryState::Delivered, 'success' => true, 'reference' => 'x', 'message' => null, 'provider' => 'secondary', 'permanent' => false, 'failoverable' => false];
+        }
+
+        public function checkStatus(Order $order): array
+        {
+            return $this->deliver($order);
+        }
+
+        public function key(): string
+        {
+            return 'secondary';
         }
 
         public function name(): string

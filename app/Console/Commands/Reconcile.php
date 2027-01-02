@@ -8,6 +8,7 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Services\SettingsService;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -117,13 +118,20 @@ class Reconcile extends Command
         $page = 1;
 
         do {
-            $response = Http::withToken($secret)->acceptJson()->get('https://api.paystack.co/transaction', [
-                'status' => 'success',
-                'perPage' => 100,
-                'page' => $page,
-                'from' => $date->copy()->startOfDay()->toIso8601String(),
-                'to' => $date->copy()->endOfDay()->toIso8601String(),
-            ]);
+            try {
+                $response = Http::withToken($secret)->acceptJson()->timeout(15)->get('https://api.paystack.co/transaction', [
+                    'status' => 'success',
+                    'perPage' => 100,
+                    'page' => $page,
+                    'from' => $date->copy()->startOfDay()->toIso8601String(),
+                    'to' => $date->copy()->endOfDay()->toIso8601String(),
+                ]);
+            } catch (ConnectionException $e) {
+                /* Unreachable Paystack is a clean failure, not a crash (F2). */
+                Log::warning('Reconcile could not reach Paystack', ['error' => $e->getMessage()]);
+
+                return null;
+            }
 
             if ($response->failed()) {
                 return null;

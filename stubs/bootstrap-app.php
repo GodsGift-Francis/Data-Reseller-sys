@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
            They authenticate by signature instead, which is the stronger check. */
         $middleware->validateCsrfTokens(except: [
             'webhooks/paystack',
+            'webhooks/delivery/*',
             'webhooks/whatsapp',
             'webhooks/ussd',
         ]);

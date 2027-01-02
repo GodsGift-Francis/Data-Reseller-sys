@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $network_id
  * @property string $sku
  * @property string|null $provider_code
+ * @property string|null $provider_network
  * @property string $name
  * @property int $volume_mb
  * @property int $validity_days
@@ -44,7 +45,7 @@ class Product extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'network_id', 'sku', 'provider_code', 'name', 'volume_mb', 'validity_days',
+        'network_id', 'sku', 'provider_code', 'provider_network', 'name', 'volume_mb', 'validity_days',
         'base_price_pesewas', 'selling_price_pesewas',
         'is_active', 'is_featured', 'sort_order', 'description',
     ];
