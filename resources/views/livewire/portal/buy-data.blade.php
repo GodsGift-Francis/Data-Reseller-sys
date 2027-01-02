@@ -12,7 +12,7 @@
         <li aria-hidden="true">/</li><li>3. Pay securely</li>
     </ol>
     @if (! $reviewing)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="catalog-heading">
+        <section class="datari-card p-5 sm:p-6" aria-labelledby="catalog-heading">
             <div class="mb-5 flex items-center justify-between gap-3"><h2 id="catalog-heading" class="text-xl font-semibold">Find your bundle</h2><span class="text-sm text-slate-500">{{ $this->products->count() }} available</span></div>
             <div class="mb-5 flex flex-wrap gap-2" aria-label="Browse by network">
                 @foreach ($this->networks as $network)
@@ -22,7 +22,7 @@
             </div>
             <div class="mb-5">
                 <label for="bundle-search" class="block text-sm font-medium text-slate-700">Search bundles</label>
-                <input id="bundle-search" type="search" maxlength="80" wire:model.live.debounce.400ms="bundleSearch" placeholder="Try MTN or 5GB" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <input id="bundle-search" type="search" maxlength="80" wire:model.live.debounce.400ms="bundleSearch" placeholder="Try MTN or 5GB" class="datari-input mt-2">
             </div>
             @if ($networkId || trim($bundleSearch) !== '')
                 <button type="button" wire:click="clearFilters" class="mb-4 text-sm font-medium text-emerald-800 underline underline-offset-4">Clear filters</button>
@@ -52,12 +52,12 @@
                 <button type="button" wire:click="clearSelection" class="mt-3 text-sm font-medium text-emerald-800 underline">Clear selection</button>
             </section>
         @endif
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="recipient-heading">
+        <section class="datari-card p-5 sm:p-6" aria-labelledby="recipient-heading">
             <h2 id="recipient-heading" class="mb-4 text-xl font-semibold">Who is the data for?</h2>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="recipient" class="block text-sm font-medium">Recipient phone number</label>
-                    <input id="recipient" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" wire:model.live.debounce.400ms="recipient" placeholder="024 412 3456" aria-describedby="recipient-help" aria-invalid="{{ $errors->has('recipient') ? 'true' : 'false' }}" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 focus:outline-emerald-600">
+                    <input id="recipient" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" wire:model.live.debounce.400ms="recipient" placeholder="024 412 3456" aria-describedby="recipient-help" aria-invalid="{{ $errors->has('recipient') ? 'true' : 'false' }}" class="datari-input mt-2">
                     <p id="recipient-help" class="mt-2 text-xs text-slate-500">Enter the number that should receive the data. We check it against the bundle’s network before payment.</p>
                     @error('recipient') <p class="mt-2 text-sm text-rose-700" role="alert">{{ $message }}</p> @enderror
                     @if ($this->detectedNetwork)
@@ -68,7 +68,7 @@
                 </div>
                 <div>
                     <label for="buyer-name" class="block text-sm font-medium">Your name <span class="font-normal text-slate-500">(optional)</span></label>
-                    <input id="buyer-name" type="text" autocomplete="name" maxlength="120" wire:model.blur="buyerName" placeholder="How should we address you?" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-3 focus:outline-emerald-600">
+                    <input id="buyer-name" type="text" autocomplete="name" maxlength="120" wire:model.blur="buyerName" placeholder="How should we address you?" class="datari-input mt-2">
                     @error('buyerName') <p class="mt-2 text-sm text-rose-700" role="alert">{{ $message }}</p> @enderror
                 </div>
             </div>

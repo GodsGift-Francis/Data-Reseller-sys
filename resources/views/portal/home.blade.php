@@ -1,5 +1,13 @@
 <x-layout title="Datari — Data for your everyday">
-<section class="hero"><div><p class="eyebrow">Your everyday data shop · Ghana</p><h1>Life happens<br>online.<br><em>Stay connected.</em></h1><p class="hero-copy">For the calls that matter, the work in progress and everything in between. Find your next data bundle in a few simple steps.</p><div class="hero-actions"><a href="#bundles" class="button-primary">Find my bundle <span aria-hidden="true">↗</span></a><span class="hero-note">No account needed.</span></div></div><div class="connection-art" aria-hidden="true"><div class="connection-card"><small>DATARI / EVERYDAY</small><strong>A world of<br>possibility.<br>In your pocket.</strong><div class="signal-bars"><i></i><i></i><i></i><i></i></div></div><div class="art-tag">Your network. Your next connection.</div></div></section>
+<section class="mb-7 pt-6 sm:pt-10">
+    <div class="flex flex-wrap items-center gap-2" aria-label="Supported networks">
+        <x-carrier-badge code="mtn" name="MTN" size="xs" />
+        <x-carrier-badge code="telecel" name="Telecel" size="xs" />
+        <x-carrier-badge code="airteltigo" name="AirtelTigo" size="xs" />
+    </div>
+    <h1 class="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-4xl">Find your next data bundle.</h1>
+    <p class="mt-3 max-w-xl text-base leading-relaxed text-slate-600">Compare Ghana data bundles, review your recipient and price, and follow your order with Datari.</p>
+</section>
 <div class="trust-strip"><span>Prices shown in Ghana cedis</span><span>Review before you pay</span><span>Keep track with your order reference</span></div>
 <div class="section-heading"><div><p class="eyebrow">A bundle for your day</p><h2>Choose your connection.</h2></div><p>Select a network, then find your fit.</p></div>
 @livewire('portal.buy-data')
