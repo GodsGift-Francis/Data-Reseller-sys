@@ -18,8 +18,7 @@ class HandleWhatsAppMessageJob implements ShouldQueue
         public readonly string $waId,
         public readonly string $text,
         public readonly ?string $waMessageId = null,
-    ) {
-    }
+    ) {}
 
     public function handle(WhatsAppConversationService $conversations): void
     {

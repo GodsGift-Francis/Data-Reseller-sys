@@ -23,7 +23,7 @@ class CatalogueController extends Controller
         $networkCode = $request->string('network')->toString();
 
         $products = Cache::remember(
-            'catalogue:' . ($networkCode ?: 'all'),
+            'catalogue:'.($networkCode ?: 'all'),
             now()->addHour(),
             fn () => Product::query()
                 ->with('network')

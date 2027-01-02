@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Contracts\DataProvider;
 use App\Enums\OrderStatus;
 use App\Exceptions\DeliveryException;
-use App\Contracts\DataProvider;
 use App\Jobs\DeliverBundleJob;
 use App\Models\Customer;
 use App\Models\Network;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\OrderService;
+use App\Services\RefundService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\Http;
 
@@ -47,7 +48,8 @@ beforeEach(function () {
 it('refunds automatically when the provider permanently rejects the order', function () {
     Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 991]], 200)]);
 
-    $this->app->bind(DataProvider::class, fn () => new class implements DataProvider {
+    $this->app->bind(DataProvider::class, fn () => new class implements DataProvider
+    {
         public function deliver(Order $order): array
         {
             throw new DeliveryException('Bundle withdrawn by the network.', permanent: true);
@@ -62,7 +64,7 @@ it('refunds automatically when the provider permanently rejects the order', func
     (new DeliverBundleJob($this->order->id))->handle(
         app(DataProvider::class),
         app(OrderService::class),
-        app(App\Services\RefundService::class),
+        app(RefundService::class),
         app(SmsService::class),
     );
 
@@ -79,7 +81,7 @@ it('takes a refunded order back out of revenue and lifetime value', function () 
     expect($this->customer->fresh()->lifetime_value_pesewas)->toBe(550)
         ->and(Order::revenueBearing()->count())->toBe(1);
 
-    app(App\Services\RefundService::class)->refund($this->order, 'Provider outage');
+    app(RefundService::class)->refund($this->order, 'Provider outage');
 
     /* A refunded order that still counts as revenue makes every report a lie. */
     expect($this->customer->fresh()->lifetime_value_pesewas)->toBe(0)
@@ -90,7 +92,7 @@ it('takes a refunded order back out of revenue and lifetime value', function () 
 it('refuses to refund twice', function () {
     Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 1]], 200)]);
 
-    $refunds = app(App\Services\RefundService::class);
+    $refunds = app(RefundService::class);
 
     $refunds->refund($this->order, 'First');
     $refunds->refund($this->order->fresh(), 'Second');
@@ -104,6 +106,6 @@ it('refuses to refund twice', function () {
 it('refuses to auto-refund a delivered order', function () {
     app(OrderService::class)->markDelivered($this->order);
 
-    expect(fn () => app(App\Services\RefundService::class)->refund($this->order->fresh(), 'Oops'))
+    expect(fn () => app(RefundService::class)->refund($this->order->fresh(), 'Oops'))
         ->toThrow(RuntimeException::class);
 });

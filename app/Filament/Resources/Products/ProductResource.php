@@ -9,14 +9,13 @@ use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Models\Network;
 use App\Models\Product;
-use App\Policies\ProductPolicy;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -150,18 +149,18 @@ class ProductResource extends Resource
 
                 TextColumn::make('selling_price_pesewas')
                     ->label('Selling price')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2))
                     ->sortable(),
 
                 TextColumn::make('base_price_pesewas')
                     ->label('Cost')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2))
                     ->visible($canSeeMargin)
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('margin_pesewas')
                     ->label('Margin')
-                    ->state(fn (Product $record): string => 'GHS ' . number_format($record->margin_pesewas / 100, 2))
+                    ->state(fn (Product $record): string => 'GHS '.number_format($record->margin_pesewas / 100, 2))
                     ->color(fn (Product $record): string => $record->margin_pesewas < 0 ? 'danger' : 'success')
                     ->visible($canSeeMargin)
                     ->toggleable(isToggledHiddenByDefault: true),

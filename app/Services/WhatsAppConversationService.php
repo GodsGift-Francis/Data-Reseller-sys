@@ -17,8 +17,7 @@ class WhatsAppConversationService
     public function __construct(
         private readonly WhatsAppService $whatsapp,
         private readonly OrderingFlow $flow,
-    ) {
-    }
+    ) {}
 
     public function handleInbound(string $waId, string $text, ?string $waMessageId = null): void
     {

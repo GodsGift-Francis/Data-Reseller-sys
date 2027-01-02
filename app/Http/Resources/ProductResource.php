@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Defence layer three. This is the shape of a product on every public surface:
  * portal, USSD, WhatsApp. There is no base price here and there never will be.
+ *
+ * @mixin Product
  */
 class ProductResource extends JsonResource
 {

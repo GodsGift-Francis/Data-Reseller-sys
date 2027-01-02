@@ -18,8 +18,7 @@ class PaymentWebhookController extends Controller
     public function __construct(
         private readonly PaymentService $payments,
         private readonly OrderService $orders,
-    ) {
-    }
+    ) {}
 
     /**
      * Three things have to be true before a bundle is released, and a webhook is

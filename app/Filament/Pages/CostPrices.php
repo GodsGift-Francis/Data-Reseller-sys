@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Auth;
  *
  * Owner only. This page is the cost list.
  */
+/** @property Schema $form */
 class CostPrices extends Page implements HasForms
 {
     use InteractsWithForms;
@@ -54,7 +55,7 @@ class CostPrices extends Page implements HasForms
                 ->get()
                 ->map(fn (Product $p) => [
                     'id' => $p->id,
-                    'label' => $p->network->name . ' ' . $p->volume_label,
+                    'label' => $p->network->name.' '.$p->volume_label,
                     'selling' => number_format($p->selling_price_pesewas / 100, 2, '.', ''),
                     'cost' => number_format($p->base_price_pesewas / 100, 2, '.', ''),
                     'provider_code' => $p->provider_code,
@@ -119,7 +120,7 @@ class CostPrices extends Page implements HasForms
         if ($warnings !== []) {
             Notification::make()
                 ->title('Saved, but check these')
-                ->body('Cost is above the selling price on: ' . implode(', ', $warnings))
+                ->body('Cost is above the selling price on: '.implode(', ', $warnings))
                 ->warning()
                 ->persistent()
                 ->send();

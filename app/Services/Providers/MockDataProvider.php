@@ -23,9 +23,7 @@ use Illuminate\Support\Str;
  */
 class MockDataProvider implements DataProvider
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     public function deliver(Order $order): array
     {
@@ -35,7 +33,7 @@ class MockDataProvider implements DataProvider
             'soft_fail' => ['success' => false, 'reference' => null, 'message' => 'Drill: provider said no.'],
             default => [
                 'success' => true,
-                'reference' => 'MOCK-' . Str::upper(Str::random(10)),
+                'reference' => 'MOCK-'.Str::upper(Str::random(10)),
                 'message' => 'Delivered by mock provider (no bundle was actually sent).',
             ],
         };

@@ -6,12 +6,12 @@ namespace App\Services;
 
 use App\Enums\OrderChannel;
 use App\Enums\OrderStatus;
+use App\Exceptions\OrdersClosedException;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Exceptions\OrdersClosedException;
 use InvalidArgumentException;
 
 class OrderService
@@ -24,8 +24,7 @@ class OrderService
     public function __construct(
         private readonly MsisdnService $msisdns,
         private readonly SettingsService $settings,
-    ) {
-    }
+    ) {}
 
     public function place(
         Customer $customer,
@@ -86,7 +85,7 @@ class OrderService
      * loser sees zero affected rows and does nothing. This is safe without an explicit
      * lock because the database serialises the two UPDATEs on the same row for us.
      *
-     * @return bool  true if this call performed the transition, false if it was a no-op
+     * @return bool true if this call performed the transition, false if it was a no-op
      */
     public function markPaid(Order $order, ?string $paymentReference = null): bool
     {
@@ -138,7 +137,7 @@ class OrderService
     private function generateReference(): string
     {
         do {
-            $reference = 'DTR-' . Str::upper(Str::random(8));
+            $reference = 'DTR-'.Str::upper(Str::random(8));
         } while (Order::where('reference', $reference)->exists());
 
         return $reference;

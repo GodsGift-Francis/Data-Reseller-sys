@@ -21,9 +21,7 @@ use Illuminate\Support\Facades\Log;
  */
 class ProviderBalanceService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     /** @return int|null  balance in pesewas, or null if it could not be read */
     public function balancePesewas(): ?int
@@ -39,8 +37,7 @@ class ProviderBalanceService
         $client = match ($this->settings->get('delivery.auth_type', 'bearer')) {
             'bearer' => $client->withToken((string) $this->settings->get('delivery.auth_token')),
             'api_key' => $client->withHeaders([
-                (string) $this->settings->get('delivery.auth_header', 'X-API-Key')
-                    => (string) $this->settings->get('delivery.auth_token'),
+                (string) $this->settings->get('delivery.auth_header', 'X-API-Key') => (string) $this->settings->get('delivery.auth_token'),
             ]),
             default => $client,
         };

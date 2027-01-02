@@ -38,6 +38,7 @@ class ProductSeeder extends Seeder
 
             if (! $network) {
                 $this->command->warn("Unknown network '{$networkCode}', skipped.");
+
                 continue;
             }
 
@@ -45,22 +46,23 @@ class ProductSeeder extends Seeder
                 /* A zero selling price is an unfilled placeholder, not a free bundle. */
                 if ((float) $bundle['selling_cedis'] <= 0) {
                     $skipped++;
+
                     continue;
                 }
 
                 $volumeMb = (int) $bundle['volume_mb'];
                 $validity = (int) ($bundle['validity_days'] ?? 30);
                 $label = $volumeMb < 1000
-                    ? $volumeMb . 'MB'
-                    : rtrim(rtrim(number_format($volumeMb / 1000, 1), '0'), '.') . 'GB';
+                    ? $volumeMb.'MB'
+                    : rtrim(rtrim(number_format($volumeMb / 1000, 1), '0'), '.').'GB';
 
-                $sku = strtoupper($network->code) . '-' . $label . '-' . ($validity === 0 ? 'NX' : $validity . 'D');
+                $sku = strtoupper($network->code).'-'.$label.'-'.($validity === 0 ? 'NX' : $validity.'D');
 
                 Product::updateOrCreate(
                     ['sku' => $sku],
                     [
                         'network_id' => $network->id,
-                        'name' => $network->name . ' ' . $label . ' Data',
+                        'name' => $network->name.' '.$label.' Data',
                         'volume_mb' => $volumeMb,
                         'validity_days' => $validity,
                         'base_price_pesewas' => (int) round(((float) ($bundle['base_cedis'] ?? 0)) * 100),

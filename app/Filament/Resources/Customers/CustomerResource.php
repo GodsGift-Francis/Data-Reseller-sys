@@ -52,7 +52,7 @@ class CustomerResource extends Resource
 
                 TextColumn::make('lifetime_value_pesewas')
                     ->label('Lifetime value')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2))
                     ->sortable(),
 
                 TextColumn::make('last_ordered_at')

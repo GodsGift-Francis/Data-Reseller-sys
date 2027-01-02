@@ -24,9 +24,7 @@ use Illuminate\Support\Facades\Log;
 class FailoverDataProvider implements DataProvider
 {
     /** @param array<DataProvider> $providers */
-    public function __construct(private readonly array $providers)
-    {
-    }
+    public function __construct(private readonly array $providers) {}
 
     public function deliver(Order $order): array
     {

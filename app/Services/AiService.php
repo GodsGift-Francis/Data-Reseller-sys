@@ -18,9 +18,7 @@ use RuntimeException;
  */
 class AiService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     public function complete(string $prompt, string $system = '', int $maxTokens = 1024): string
     {
@@ -97,15 +95,15 @@ class AiService
             ))
             ->implode("\n");
 
-        $context = "Revenue to date: GHS " . number_format($revenue / 100, 2)
-            . "\nPaid orders: {$orders}\n\nBest sellers:\n{$top}";
+        $context = 'Revenue to date: GHS '.number_format($revenue / 100, 2)
+            ."\nPaid orders: {$orders}\n\nBest sellers:\n{$top}";
 
         if ($includeMargin) {
             $profit = (int) Order::revenueBearing()
                 ->selectRaw('COALESCE(SUM(selling_price_pesewas - base_price_pesewas), 0) AS p')
                 ->value('p');
 
-            $context .= "\n\nProfit to date (confidential, owner only): GHS " . number_format($profit / 100, 2);
+            $context .= "\n\nProfit to date (confidential, owner only): GHS ".number_format($profit / 100, 2);
         }
 
         $system = <<<'SYS'

@@ -12,7 +12,34 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string $reference
+ * @property int $customer_id
+ * @property int $product_id
+ * @property string $recipient_msisdn
+ * @property OrderStatus $status
+ * @property OrderChannel $channel
+ * @property int $base_price_pesewas
+ * @property int $selling_price_pesewas
+ * @property string|null $payment_reference
+ * @property Carbon|null $paid_at
+ * @property Carbon|null $delivered_at
+ * @property string|null $failure_reason
+ * @property Carbon|null $refunded_at
+ * @property string|null $refund_reference
+ * @property string|null $refund_reason
+ * @property int $delivery_attempts
+ * @property string|null $provider_reference
+ * @property-read Money $selling_price
+ * @property-read int $margin_pesewas
+ * @property-read Customer $customer
+ * @property-read Product $product
+ *
+ * @method static Builder<Order> revenueBearing()
+ */
 class Order extends Model
 {
     use HasFactory;
@@ -43,11 +70,13 @@ class Order extends Model
         ];
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

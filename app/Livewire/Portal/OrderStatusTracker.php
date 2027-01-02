@@ -10,6 +10,11 @@ use App\Services\MsisdnService;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
+/**
+ * @property-read Order $order
+ * @property-read bool $shouldPoll
+ * @property-read string $localRecipient
+ */
 class OrderStatusTracker extends Component
 {
     public string $reference;
@@ -43,7 +48,7 @@ class OrderStatusTracker extends Component
         $local = app(MsisdnService::class)->toLocal($this->order->recipient_msisdn);
 
         return strlen($local) === 10
-            ? substr($local, 0, 3) . ' ' . substr($local, 3, 3) . ' ' . substr($local, 6, 4)
+            ? substr($local, 0, 3).' '.substr($local, 3, 3).' '.substr($local, 6, 4)
             : $this->order->recipient_msisdn;
     }
 

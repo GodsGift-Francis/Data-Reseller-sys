@@ -1,5 +1,29 @@
 # Changelog
 
+## Sprint 0 — first execution (2027-01-02)
+
+Bootstrapped on PHP 8.3 / Laravel 12 and ran the verify gate for the first
+time: Pint clean, PHPStan (Larastan level 5, new `phpstan.neon`) clean,
+migrate + seed on SQLite clean (30 bundles), 54 tests / 124 assertions passing,
+portal + `/health` + `/admin/login` + catalogue API smoke-checked.
+
+### Fixed
+- Orders list tabs imported `Filament\Resources\Components\Tab`, which does
+  not exist in Filament v4; now `Filament\Schemas\Components\Tabs\Tab`.
+- Model property/relation/accessor annotations so PHPStan sees the enum casts
+  and accessors the code already relied on (95 level-5 errors to zero).
+- Pint formatting across the codebase.
+- `bootstrap.sh` now copies `verify.sh` + `phpstan.neon`, appends the missing
+  Datari `.env` keys with local-safe defaults, normalises the generated
+  `bootstrap/providers.php`, and builds frontend assets (the portal 500s
+  without a Vite manifest).
+- `verify.sh` migrates against a throwaway SQLite file instead of
+  `--env=testing`, which without `.env.testing` would have run
+  `migrate:fresh` against the configured database.
+
+Delivery still defaults to the mock driver. Sprint 1 (cost prices, provider
+codes, upstream API) is unchanged and still required before live money.
+
 ## Go-live tooling (Sprints 0-7)
 
 Built the tooling each go-live sprint depends on: `verify.sh` gate; `delivery:test`

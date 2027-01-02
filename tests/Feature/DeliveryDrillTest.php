@@ -14,7 +14,7 @@ use App\Services\SettingsService;
  * to be depended on when something upstream breaks, so their behaviour is pinned here.
  */
 it('mock provider delivers success by default', function () {
-    $result = app(MockDataProvider::class)->deliver(new Order());
+    $result = app(MockDataProvider::class)->deliver(new Order);
 
     expect($result['success'])->toBeTrue();
 });
@@ -23,7 +23,7 @@ it('mock provider throws a permanent failure on the fail_permanent drill', funct
     app(SettingsService::class)->set('delivery.mock_outcome', 'fail_permanent', 'delivery');
 
     try {
-        app(MockDataProvider::class)->deliver(new Order());
+        app(MockDataProvider::class)->deliver(new Order);
         throw new RuntimeException('Expected a DeliveryException but none was thrown');
     } catch (DeliveryException $e) {
         expect($e->permanent)->toBeTrue();
@@ -34,7 +34,7 @@ it('mock provider throws a transient failure on the fail_transient drill', funct
     app(SettingsService::class)->set('delivery.mock_outcome', 'fail_transient', 'delivery');
 
     try {
-        app(MockDataProvider::class)->deliver(new Order());
+        app(MockDataProvider::class)->deliver(new Order);
         throw new RuntimeException('Expected a DeliveryException but none was thrown');
     } catch (DeliveryException $e) {
         expect($e->permanent)->toBeFalse();
@@ -42,7 +42,8 @@ it('mock provider throws a transient failure on the fail_transient drill', funct
 });
 
 it('failover tries the next provider when the first is unavailable', function () {
-    $down = new class implements DataProvider {
+    $down = new class implements DataProvider
+    {
         public function deliver(Order $order): array
         {
             throw new DeliveryException('down');   /* transient */
@@ -54,7 +55,8 @@ it('failover tries the next provider when the first is unavailable', function ()
         }
     };
 
-    $up = new class implements DataProvider {
+    $up = new class implements DataProvider
+    {
         public function deliver(Order $order): array
         {
             return ['success' => true, 'reference' => 'OK-1', 'message' => null];
@@ -66,17 +68,18 @@ it('failover tries the next provider when the first is unavailable', function ()
         }
     };
 
-    $result = (new FailoverDataProvider([$down, $up]))->deliver(new Order());
+    $result = (new FailoverDataProvider([$down, $up]))->deliver(new Order);
 
     expect($result['success'])->toBeTrue()
         ->and($result['reference'])->toBe('OK-1');
 });
 
 it('failover does not shop a permanent failure around', function () {
-    $counter = new stdClass();
+    $counter = new stdClass;
     $counter->calls = 0;
 
-    $permanent = new class implements DataProvider {
+    $permanent = new class implements DataProvider
+    {
         public function deliver(Order $order): array
         {
             throw new DeliveryException('bad number', permanent: true);
@@ -88,10 +91,9 @@ it('failover does not shop a permanent failure around', function () {
         }
     };
 
-    $secondary = new class($counter) implements DataProvider {
-        public function __construct(private stdClass $counter)
-        {
-        }
+    $secondary = new class($counter) implements DataProvider
+    {
+        public function __construct(private stdClass $counter) {}
 
         public function deliver(Order $order): array
         {
@@ -106,7 +108,7 @@ it('failover does not shop a permanent failure around', function () {
         }
     };
 
-    expect(fn () => (new FailoverDataProvider([$permanent, $secondary]))->deliver(new Order()))
+    expect(fn () => (new FailoverDataProvider([$permanent, $secondary]))->deliver(new Order))
         ->toThrow(DeliveryException::class);
 
     /* Secondary must never see a permanently-bad order. */

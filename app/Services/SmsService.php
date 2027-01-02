@@ -18,9 +18,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     public function send(string $msisdn, string $message): bool
     {

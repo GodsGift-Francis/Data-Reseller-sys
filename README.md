@@ -114,13 +114,11 @@ Both live in the `settings` table (seeded), not hardcoded in blades.
 
 ## Verify before trusting
 
-This code was written without a PHP runtime available, so it has not been
-executed. Run this first and fix anything it flags:
+Sprint 0 was run on 2027-01-02 (PHP 8.3, Laravel 12): bootstrap, migrate + seed
+on SQLite, Pint, PHPStan (Larastan level 5) and the full test suite
+(54 tests, 124 assertions) are all green. Re-run the gate any time with:
 
-    vendor/bin/pint --test
-    vendor/bin/phpstan analyse
-    php artisan test
+    ./verify.sh
 
-The Filament v4 API (`Filament\Schemas\Schema`, `recordActions()`, unified
-`Filament\Actions`) is new. If a signature has moved, the resources are the only
-files affected.
+That proves the code runs. It does not prove delivery: the driver still
+defaults to **mock** until the Sprint 1 steps above are done.

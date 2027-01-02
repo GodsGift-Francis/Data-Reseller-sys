@@ -13,8 +13,8 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -91,7 +91,7 @@ class CampaignResource extends Resource
                     }),
                 TextColumn::make('sent_count')
                     ->label('Sent')
-                    ->state(fn (Campaign $r): string => $r->sent_count . ' / ' . $r->recipients_count),
+                    ->state(fn (Campaign $r): string => $r->sent_count.' / '.$r->recipients_count),
                 TextColumn::make('failed_count')->label('Failed')->color('danger'),
                 TextColumn::make('scheduled_for')->dateTime('d M, H:i')->placeholder('Manual'),
             ])
@@ -104,7 +104,7 @@ class CampaignResource extends Resource
                     ->icon(Heroicon::OutlinedPaperAirplane)
                     ->requiresConfirmation()
                     ->modalDescription(fn (Campaign $record): string => 'This will message '
-                        . $record->audienceQuery()->count() . ' customers. It cannot be undone.')
+                        .$record->audienceQuery()->count().' customers. It cannot be undone.')
                     ->visible(fn (Campaign $record): bool => in_array($record->status, ['draft', 'failed'], true))
                     ->action(function (Campaign $record): void {
                         SendCampaignJob::dispatch($record->id);

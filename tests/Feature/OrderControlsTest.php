@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Exceptions\OrdersClosedException;
 use App\Models\Customer;
 use App\Models\Network;
+use App\Models\Order;
 use App\Models\Product;
 use App\Services\OrderService;
 use App\Services\SettingsService;
@@ -64,5 +65,5 @@ it('treats a cap of zero as no cap', function () {
         $this->orders->place($this->customer, $this->product, '+233244123456');
     }
 
-    expect(App\Models\Order::count())->toBe(5);
+    expect(Order::count())->toBe(5);
 });
