@@ -1,23 +1,43 @@
-/vendor
-/node_modules
-/public/build
-/public/hot
-/public/storage
-/storage/*.key
-/storage/pail
+*.log
+.DS_Store
+Thumbs.db
+
+# Secrets / local config. .env.example and .env.production.example are the
+# templates; the filled files never enter git.
 .env
 .env.backup
 .env.production
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-auth.json
-npm-debug.log
-yarn-error.log
+/auth.json
+
+# Dependencies (installed from composer.lock / package-lock.json)
+/vendor
+/node_modules
+
+# Built assets: Vite manifest is built in Docker/CI, Filament assets are
+# published by `php artisan filament:assets` (Docker build does it).
+/public/build
+/public/hot
+/public/storage
+/public/css/filament
+/public/js/filament
+
+# Runtime state
+/storage/*.key
+/storage/pail
+/bootstrap/cache/*.php
+/database/*.sqlite
+/database/*.sqlite-journal
+/.phpunit.result.cache
+/.phpunit.cache
+/.deploy.lock
+/banners
+
+# Editors / tooling
 /.fleet
 /.idea
-/.vscode
 /.nova
-*.log
-.DS_Store
-/banners
+/.vscode
+/.zed
+.phpactor.json
+Homestead.json
+Homestead.yaml

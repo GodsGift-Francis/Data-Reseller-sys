@@ -1,5 +1,4 @@
-# Datari production stack. Runs from the GENERATED app directory
-# (bootstrap.sh output) — see DEPLOY.md. Only the web port is published, and
+# Datari production stack. Runs from the repo root — see DEPLOY.md. Only the web port is published, and
 # only on loopback: Caddy on the host terminates TLS and reverse-proxies to
 # 127.0.0.1:8080. Docker-published ports bypass UFW, so binding 0.0.0.0 here
 # would expose the full app (admin included) over plain HTTP.

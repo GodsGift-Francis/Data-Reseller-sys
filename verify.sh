@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Sprint 0 gate. Nothing downstream is real until this is green.
-# Run it inside the bootstrapped app with PHP 8.3+ and dependencies installed.
+# Run it at the repo root with PHP 8.3+ and dependencies installed.
 #
 set -euo pipefail
 
