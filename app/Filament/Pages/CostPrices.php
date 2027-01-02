@@ -59,6 +59,7 @@ class CostPrices extends Page implements HasForms
                     'selling' => number_format($p->selling_price_pesewas / 100, 2, '.', ''),
                     'cost' => number_format($p->base_price_pesewas / 100, 2, '.', ''),
                     'provider_code' => $p->provider_code,
+                    'provider_network' => $p->provider_network,
                 ])
                 ->all(),
         ]);
@@ -73,7 +74,7 @@ class CostPrices extends Page implements HasForms
                     ->addable(false)
                     ->deletable(false)
                     ->reorderable(false)
-                    ->columns(4)
+                    ->columns(5)
                     ->schema([
                         TextInput::make('label')->label('Bundle')->disabled(),
                         TextInput::make('selling')->label('Selling')->prefix('GHS')->disabled(),
@@ -86,6 +87,9 @@ class CostPrices extends Page implements HasForms
                         TextInput::make('provider_code')
                             ->label('Provider code')
                             ->helperText('The upstream bundle code. Delivery fails without it.'),
+                        TextInput::make('provider_network')
+                            ->label('Provider network')
+                            ->helperText('The network value this provider expects, e.g. YELLO or AT_PREMIUM. Leave blank to use the network map in Settings.'),
                     ]),
             ])
             ->statePath('data');
@@ -114,6 +118,7 @@ class CostPrices extends Page implements HasForms
             $product->update([
                 'base_price_pesewas' => $costPesewas,
                 'provider_code' => $row['provider_code'] ?: null,
+                'provider_network' => ($row['provider_network'] ?? null) ?: null,
             ]);
         }
 

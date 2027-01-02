@@ -8,12 +8,14 @@ use App\Services\SettingsService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -51,18 +53,11 @@ class ManageSettings extends Page implements HasForms
             'ai_model' => $settings->get('ai.model', 'claude-sonnet-4-6'),
             'n8n_webhook' => $settings->get('social.n8n_webhook'),
             'delivery_driver' => $settings->get('delivery.driver', 'mock'),
-            'delivery_endpoint' => $settings->get('delivery.endpoint'),
-            'delivery_auth_type' => $settings->get('delivery.auth_type', 'bearer'),
-            'delivery_auth_header' => $settings->get('delivery.auth_header', 'X-API-Key'),
-            'delivery_field_msisdn' => $settings->get('delivery.field_msisdn', 'recipient'),
-            'delivery_field_bundle' => $settings->get('delivery.field_bundle', 'plan'),
-            'delivery_field_amount' => $settings->get('delivery.field_amount', 'amount'),
-            'delivery_field_reference' => $settings->get('delivery.field_reference', 'reference'),
-            'delivery_number_format' => $settings->get('delivery.number_format', 'local'),
-            'delivery_amount_unit' => $settings->get('delivery.amount_unit', 'pesewas'),
-            'delivery_success_path' => $settings->get('delivery.success_path', 'status'),
-            'delivery_success_value' => $settings->get('delivery.success_value', 'success'),
-            'delivery_reference_path' => $settings->get('delivery.reference_path', 'reference'),
+            ...$this->providerState($settings, 'delivery', 'delivery'),
+            ...$this->providerState($settings, 'delivery.secondary', 'delivery_secondary'),
+            'delivery_poll_initial_seconds' => (int) ($settings->get('delivery.poll_initial_seconds') ?? 30),
+            'delivery_poll_max_seconds' => (int) ($settings->get('delivery.poll_max_seconds') ?? 300),
+            'delivery_poll_timeout_minutes' => (int) ($settings->get('delivery.poll_timeout_minutes') ?? 90),
             'sms_sender_id' => $settings->get('sms.sender_id', 'Datari'),
             'orders_enabled' => (bool) $settings->get('orders.enabled', true),
             'orders_daily_cap' => (int) $settings->get('orders.daily_cap', 0),
@@ -130,53 +125,40 @@ class ManageSettings extends Page implements HasForms
                             ->options([
                                 'mock' => 'Mock (nothing is actually sent)',
                                 'http' => 'HTTP reseller API',
+                                'failover' => 'HTTP reseller API with failover',
                             ])
                             ->live()
                             ->required()
-                            ->helperText('Leave on Mock until the endpoint below is tested.'),
+                            ->helperText('Leave on Mock until the endpoint below is tested. Failover tries the secondary provider when the primary cannot deliver.'),
 
-                        TextInput::make('delivery_endpoint')
-                            ->label('Endpoint URL')
-                            ->url()
-                            ->visible(fn ($get): bool => $get('delivery_driver') === 'http'),
+                        Section::make('Primary provider')
+                            ->schema($this->providerFields('delivery', false))
+                            ->visible(fn ($get): bool => in_array($get('delivery_driver'), ['http', 'failover'], true)),
 
-                        Select::make('delivery_auth_type')
-                            ->label('Auth')
-                            ->options(['bearer' => 'Bearer token', 'api_key' => 'API key header', 'none' => 'None'])
-                            ->default('bearer')
-                            ->visible(fn ($get): bool => $get('delivery_driver') === 'http'),
+                        Section::make('Secondary provider (failover)')
+                            ->description('Only used when the driver above is set to failover.')
+                            ->schema($this->providerFields('delivery_secondary', true))
+                            ->visible(fn ($get): bool => $get('delivery_driver') === 'failover'),
 
-                        TextInput::make('delivery_auth_header')
-                            ->label('API key header name')
-                            ->placeholder('X-API-Key')
-                            ->visible(fn ($get): bool => $get('delivery_auth_type') === 'api_key'),
-
-                        TextInput::make('delivery_auth_token')
-                            ->label('Token or key')
-                            ->password()
-                            ->revealable()
-                            ->dehydrated(fn (?string $state): bool => filled($state))
-                            ->helperText('Stored encrypted. Leave blank to keep the current one.')
-                            ->visible(fn ($get): bool => $get('delivery_driver') === 'http'),
-
-                        TextInput::make('delivery_field_msisdn')->label('Field: number')->default('recipient'),
-                        TextInput::make('delivery_field_bundle')->label('Field: bundle code')->default('plan'),
-                        TextInput::make('delivery_field_amount')->label('Field: amount')->default('amount'),
-                        TextInput::make('delivery_field_reference')->label('Field: reference')->default('reference'),
-
-                        Select::make('delivery_number_format')
-                            ->label('Number format the provider wants')
-                            ->options(['local' => '0244123456', 'e164' => '+233244123456'])
-                            ->default('local'),
-
-                        Select::make('delivery_amount_unit')
-                            ->label('Amount unit the provider wants')
-                            ->options(['pesewas' => 'Pesewas (550)', 'cedis' => 'Cedis (5.50)'])
-                            ->default('pesewas'),
-
-                        TextInput::make('delivery_success_path')->label('Success field path')->default('status'),
-                        TextInput::make('delivery_success_value')->label('Success value')->default('success'),
-                        TextInput::make('delivery_reference_path')->label('Provider reference path')->default('reference'),
+                        Section::make('Async delivery polling')
+                            ->description('How often a processing delivery is checked again, and when polling gives up.')
+                            ->schema([
+                                TextInput::make('delivery_poll_initial_seconds')
+                                    ->label('First status check after (seconds)')
+                                    ->numeric()
+                                    ->minValue(1)
+                                    ->default(30),
+                                TextInput::make('delivery_poll_max_seconds')
+                                    ->label('Maximum gap between status checks (seconds)')
+                                    ->numeric()
+                                    ->minValue(1)
+                                    ->default(300),
+                                TextInput::make('delivery_poll_timeout_minutes')
+                                    ->label('Stop polling after (minutes)')
+                                    ->numeric()
+                                    ->minValue(1)
+                                    ->default(90),
+                            ]),
                     ]),
 
                     Tabs\Tab::make('SMS')->schema([
@@ -203,7 +185,7 @@ class ManageSettings extends Page implements HasForms
                             ->label('Daily order cap')
                             ->numeric()
                             ->minValue(0)
-                            ->helperText('0 means no cap. During soft launch, set a low number so a bug cannot drain your float.'),
+                            ->helperText('0 means no cap. Counts paid/processing/delivered orders paid today (money at risk); pending, failed and refunded orders do not count. During soft launch, set a low number so a bug cannot drain your float.'),
                         TextInput::make('alerts_phone')
                             ->label('Alert phone number')
                             ->tel()
@@ -215,6 +197,8 @@ class ManageSettings extends Page implements HasForms
                                 'fail_permanent' => 'Permanent failure (auto-refund)',
                                 'fail_transient' => 'Transient failure (retry then refund)',
                                 'soft_fail' => 'Soft failure (provider says no)',
+                                'processing_then_success' => 'Processing, then success (async drill)',
+                                'processing_forever' => 'Processing forever (poll timeout drill)',
                             ])
                             ->helperText('Only used when the delivery driver is Mock. Lets you rehearse failures safely.'),
                     ]),
@@ -269,23 +253,12 @@ class ManageSettings extends Page implements HasForms
         $settings->set('ai.model', $state['ai_model'] ?? 'claude-sonnet-4-6', 'ai');
         $settings->set('social.n8n_webhook', $state['n8n_webhook'] ?? null, 'social');
 
-        foreach ([
-            'delivery.driver' => 'delivery_driver',
-            'delivery.endpoint' => 'delivery_endpoint',
-            'delivery.auth_type' => 'delivery_auth_type',
-            'delivery.auth_header' => 'delivery_auth_header',
-            'delivery.field_msisdn' => 'delivery_field_msisdn',
-            'delivery.field_bundle' => 'delivery_field_bundle',
-            'delivery.field_amount' => 'delivery_field_amount',
-            'delivery.field_reference' => 'delivery_field_reference',
-            'delivery.number_format' => 'delivery_number_format',
-            'delivery.amount_unit' => 'delivery_amount_unit',
-            'delivery.success_path' => 'delivery_success_path',
-            'delivery.success_value' => 'delivery_success_value',
-            'delivery.reference_path' => 'delivery_reference_path',
-        ] as $key => $field) {
-            $settings->set($key, $state[$field] ?? null, 'delivery');
-        }
+        $settings->set('delivery.driver', $state['delivery_driver'] ?? 'mock', 'delivery');
+        $this->saveProviderSettings($settings, $state, 'delivery', 'delivery');
+        $this->saveProviderSettings($settings, $state, 'delivery.secondary', 'delivery_secondary');
+        $settings->set('delivery.poll_initial_seconds', (int) ($state['delivery_poll_initial_seconds'] ?? 30), 'delivery');
+        $settings->set('delivery.poll_max_seconds', (int) ($state['delivery_poll_max_seconds'] ?? 300), 'delivery');
+        $settings->set('delivery.poll_timeout_minutes', (int) ($state['delivery_poll_timeout_minutes'] ?? 90), 'delivery');
 
         $settings->set('sms.sender_id', $state['sms_sender_id'] ?? 'Datari', 'sms');
         $settings->set('orders.enabled', (bool) ($state['orders_enabled'] ?? true), 'orders');
@@ -302,6 +275,9 @@ class ManageSettings extends Page implements HasForms
             'ai_api_key' => ['ai.api_key', 'ai'],
             'paystack_secret' => ['payments.paystack_secret', 'payments'],
             'delivery_auth_token' => ['delivery.auth_token', 'delivery'],
+            'delivery_webhook_secret' => ['delivery.webhook_secret', 'delivery'],
+            'delivery_secondary_auth_token' => ['delivery.secondary.auth_token', 'delivery'],
+            'delivery_secondary_webhook_secret' => ['delivery.secondary.webhook_secret', 'delivery'],
             'sms_api_key' => ['sms.api_key', 'sms'],
             'ussd_webhook_secret' => ['ussd.webhook_secret', 'ussd'],
         ] as $field => [$key, $group]) {
@@ -311,6 +287,283 @@ class ManageSettings extends Page implements HasForms
         }
 
         Notification::make()->title('Settings saved')->success()->send();
+    }
+
+    /**
+     * Non-secret provider settings, keyed by suffix. The same set exists under
+     * delivery.* for the primary and delivery.secondary.* for the failover.
+     * Secrets (auth_token, webhook_secret) are deliberately absent: they are
+     * write-only and saved separately, encrypted.
+     *
+     * @return array<string, mixed>
+     */
+    private function providerDefaults(): array
+    {
+        return [
+            'provider_name' => null,
+            'endpoint' => null,
+            'auth_type' => 'bearer',
+            'auth_header' => 'X-API-Key',
+            'field_msisdn' => 'recipient',
+            'field_bundle' => 'plan',
+            'field_network' => null,
+            'network_map' => null,
+            'send_amount' => true,
+            'field_amount' => 'amount',
+            'amount_source' => 'selling',
+            'amount_unit' => 'pesewas',
+            'field_reference' => 'reference',
+            'number_format' => 'local',
+            'success_path' => 'status',
+            'success_value' => 'success',
+            'status_path' => 'status',
+            'delivered_values' => 'delivered,completed,complete,success,successful,sent,done',
+            'processing_values' => 'processing,pending,accepted,queued,in_progress,inprogress',
+            'failed_values' => 'failed,failure,refunded,rejected,error,declined,cancelled,canceled',
+            'reference_path' => 'reference',
+            'status_endpoint' => null,
+            'status_reference_param' => 'reference',
+            'webhook_signature_header' => 'X-Signature',
+            'webhook_reference_path' => 'reference',
+            'webhook_provider_reference_path' => 'data.reference',
+            'webhook_status_path' => null,
+            'balance_endpoint' => null,
+            'balance_path' => 'balance',
+            'balance_unit' => 'cedis',
+            'balance_threshold_pesewas' => 5000_00,
+        ];
+    }
+
+    /** @return array<string, mixed> form state for one provider */
+    private function providerState(SettingsService $settings, string $settingsPrefix, string $statePrefix): array
+    {
+        $state = [];
+
+        foreach ($this->providerDefaults() as $suffix => $default) {
+            $value = $settings->get("{$settingsPrefix}.{$suffix}") ?? $default;
+
+            $state["{$statePrefix}_{$suffix}"] = match ($suffix) {
+                'send_amount' => (bool) $value,
+                'balance_threshold_pesewas' => (int) $value,
+                default => $value,
+            };
+        }
+
+        return $state;
+    }
+
+    /**
+     * Writes one provider's settings. Fields hidden by the current driver are
+     * absent from the form state, and skipping absent keys means switching the
+     * driver to Mock (or away from failover) never wipes a configured provider.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private function saveProviderSettings(SettingsService $settings, array $state, string $settingsPrefix, string $statePrefix): void
+    {
+        foreach (array_keys($this->providerDefaults()) as $suffix) {
+            $field = "{$statePrefix}_{$suffix}";
+
+            if (! array_key_exists($field, $state)) {
+                continue;
+            }
+
+            $value = match ($suffix) {
+                'send_amount' => (bool) $state[$field],
+                'balance_threshold_pesewas' => (int) $state[$field],
+                default => $state[$field],
+            };
+
+            $settings->set("{$settingsPrefix}.{$suffix}", $value, 'delivery');
+        }
+    }
+
+    /**
+     * The field set shared by the primary and secondary providers. Primary
+     * fields show for the http and failover drivers; secondary fields only
+     * for failover.
+     *
+     * @return array<int, mixed>
+     */
+    private function providerFields(string $statePrefix, bool $secondary): array
+    {
+        $visible = fn ($get): bool => $secondary
+            ? $get('delivery_driver') === 'failover'
+            : in_array($get('delivery_driver'), ['http', 'failover'], true);
+
+        $field = fn (string $suffix): string => "{$statePrefix}_{$suffix}";
+
+        return [
+            TextInput::make($field('provider_name'))
+                ->label('Provider name')
+                ->placeholder($secondary ? 'e.g. HashCommerceGH' : 'e.g. DataHub Ghana')
+                ->helperText('Used to name this provider in low-float alerts.')
+                ->visible($visible),
+
+            TextInput::make($field('endpoint'))
+                ->label('Endpoint URL')
+                ->url()
+                ->visible($visible),
+
+            Select::make($field('auth_type'))
+                ->label('Auth')
+                ->options(['bearer' => 'Bearer token', 'api_key' => 'API key header', 'none' => 'None'])
+                ->default('bearer')
+                ->live()
+                ->visible($visible),
+
+            TextInput::make($field('auth_header'))
+                ->label('API key header name')
+                ->placeholder('X-API-Key')
+                ->visible(fn ($get): bool => $visible($get) && $get($field('auth_type')) === 'api_key'),
+
+            TextInput::make($field('auth_token'))
+                ->label('Token or key')
+                ->password()
+                ->revealable()
+                ->dehydrated(fn (?string $state): bool => filled($state))
+                ->helperText('Stored encrypted. Leave blank to keep the current one.')
+                ->visible($visible),
+
+            TextInput::make($field('field_msisdn'))->label('Field: number')->default('recipient')->visible($visible),
+            TextInput::make($field('field_bundle'))->label('Field: bundle code')->default('plan')->visible($visible),
+
+            TextInput::make($field('field_network'))
+                ->label('Field: network')
+                ->placeholder('networkKey')
+                ->helperText('Leave blank to omit the network from the request.')
+                ->visible($visible),
+
+            Textarea::make($field('network_map'))
+                ->label('Network map (JSON)')
+                ->placeholder('{"mtn":"YELLO","telecel":"TELECEL","airteltigo":"AT_PREMIUM"}')
+                ->helperText('Maps our network codes (mtn, telecel, airteltigo) to the values this provider expects. A per-bundle provider network on the Cost prices page overrides this.')
+                ->rows(2)
+                ->rules(['nullable', 'json'])
+                ->visible($visible),
+
+            Toggle::make($field('send_amount'))
+                ->label('Send amount field')
+                ->default(true)
+                ->helperText('Turn off if this provider rejects an amount in the request.')
+                ->visible($visible),
+
+            TextInput::make($field('field_amount'))->label('Field: amount')->default('amount')->visible($visible),
+
+            Select::make($field('amount_source'))
+                ->label('Amount to send')
+                ->options(['selling' => 'Selling price', 'cost' => 'Cost price'])
+                ->default('selling')
+                ->visible($visible),
+
+            Select::make($field('amount_unit'))
+                ->label('Amount unit the provider wants')
+                ->options(['pesewas' => 'Pesewas (550)', 'cedis' => 'Cedis (5.50)'])
+                ->default('pesewas')
+                ->visible($visible),
+
+            TextInput::make($field('field_reference'))->label('Field: reference')->default('reference')->visible($visible),
+
+            Select::make($field('number_format'))
+                ->label('Number format the provider wants')
+                ->options(['local' => '0244123456', 'e164' => '+233244123456'])
+                ->default('local')
+                ->visible($visible),
+
+            TextInput::make($field('success_path'))->label('Success field path')->default('status')->visible($visible),
+            TextInput::make($field('success_value'))->label('Success value')->default('success')->visible($visible),
+            TextInput::make($field('status_path'))
+                ->label('Status field path')
+                ->default('status')
+                ->helperText('Where the delivery status lives in status and webhook responses.')
+                ->visible($visible),
+
+            TextInput::make($field('delivered_values'))
+                ->label('Delivered status values')
+                ->default('delivered,completed,complete,success,successful,sent,done')
+                ->helperText('Comma-separated status values that mean the bundle arrived.')
+                ->visible($visible),
+
+            TextInput::make($field('processing_values'))
+                ->label('Processing status values')
+                ->default('processing,pending,accepted,queued,in_progress,inprogress')
+                ->helperText('Comma-separated status values that mean keep polling.')
+                ->visible($visible),
+
+            TextInput::make($field('failed_values'))
+                ->label('Failed status values')
+                ->default('failed,failure,refunded,rejected,error,declined,cancelled,canceled')
+                ->helperText('Comma-separated status values that mean the delivery failed.')
+                ->visible($visible),
+
+            TextInput::make($field('reference_path'))->label('Provider reference path')->default('reference')->visible($visible),
+
+            TextInput::make($field('status_endpoint'))
+                ->label('Status endpoint URL')
+                ->placeholder('https://provider.example/status/{reference}')
+                ->helperText('May contain {reference} or {order_reference} placeholders. Without one, the reference is sent as the query parameter below.')
+                ->visible($visible),
+
+            TextInput::make($field('status_reference_param'))
+                ->label('Status reference query parameter')
+                ->default('reference')
+                ->visible($visible),
+
+            TextInput::make($field('webhook_secret'))
+                ->label('Webhook secret')
+                ->password()
+                ->revealable()
+                ->dehydrated(fn (?string $state): bool => filled($state))
+                ->helperText('Stored encrypted. Leave blank to keep the current one.')
+                ->visible($visible),
+
+            TextInput::make($field('webhook_signature_header'))
+                ->label('Webhook signature header')
+                ->placeholder('X-Signature')
+                ->visible($visible),
+
+            TextInput::make($field('webhook_reference_path'))
+                ->label('Webhook: our reference path')
+                ->default('reference')
+                ->helperText('Dot path to our order reference in webhook payloads.')
+                ->visible($visible),
+
+            TextInput::make($field('webhook_provider_reference_path'))
+                ->label('Webhook: provider reference path')
+                ->default('data.reference')
+                ->visible($visible),
+
+            TextInput::make($field('webhook_status_path'))
+                ->label('Webhook: status path')
+                ->helperText('Leave blank to reuse the status field path above.')
+                ->visible($visible),
+
+            TextInput::make($field('balance_endpoint'))
+                ->label('Balance endpoint URL')
+                ->url()
+                ->helperText('Leave blank to skip low-float checks for this provider.')
+                ->visible($visible),
+
+            TextInput::make($field('balance_path'))
+                ->label('Balance field path')
+                ->default('balance')
+                ->helperText('Dot path to the number in the balance response, e.g. data.balance.')
+                ->visible($visible),
+
+            Select::make($field('balance_unit'))
+                ->label('Balance unit the provider reports')
+                ->options(['pesewas' => 'Pesewas (550)', 'cedis' => 'Cedis (5.50)'])
+                ->default('cedis')
+                ->visible($visible),
+
+            TextInput::make($field('balance_threshold_pesewas'))
+                ->label('Low-float alert threshold (pesewas)')
+                ->numeric()
+                ->minValue(0)
+                ->default(5000_00)
+                ->helperText('500000 pesewas is GHS 5,000. An alert is sent below this float.')
+                ->visible($visible),
+        ];
     }
 
     protected function getHeaderActions(): array

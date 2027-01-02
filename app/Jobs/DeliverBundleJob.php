@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Contracts\DataProvider;
+use App\Enums\DeliveryState;
 use App\Enums\OrderStatus;
 use App\Exceptions\DeliveryException;
 use App\Models\Order;
+use App\Services\DeliveryResolutionService;
 use App\Services\OrderService;
-use App\Services\RefundService;
-use App\Services\SmsService;
+use App\Services\SettingsService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -22,8 +24,10 @@ use Throwable;
  * customer reads as a failed purchase.
  *
  * The failure model is the important part:
- *   transient (5xx, timeout)  -> retry with backoff, up to 4 times over ~10 minutes
- *   permanent (4xx, no code)  -> stop immediately and refund. Retrying a refusal
+ *   processing (accepted)     -> stay processing; poller/webhook confirms later.
+ *                                Never retry the purchase, never fail over.
+ *   transient (5xx, float)    -> retry with backoff, up to 4 times over ~10 minutes
+ *   permanent (bad order)     -> stop immediately and refund. Retrying a refusal
  *                                the upstream already understood wastes time and,
  *                                if their duplicate guard is weak, risks a double load.
  */
@@ -44,8 +48,8 @@ class DeliverBundleJob implements ShouldQueue
     public function handle(
         DataProvider $provider,
         OrderService $orders,
-        RefundService $refunds,
-        SmsService $sms,
+        DeliveryResolutionService $resolution,
+        SettingsService $settings,
     ): void {
         $order = Order::with(['product.network', 'customer'])->find($this->orderId);
 
@@ -53,8 +57,17 @@ class DeliverBundleJob implements ShouldQueue
             return;
         }
 
-        /* Idempotency. A retried or duplicated job must never load a bundle twice. */
-        if ($order->status !== OrderStatus::Paid) {
+        /* Claim the order with a conditional UPDATE, not a read-then-write: two
+           copies of this job racing must not both call the provider. Only the
+           job that flips paid -> processing may buy the bundle. */
+        $claimed = Order::whereKey($order->getKey())
+            ->where('status', OrderStatus::Paid->value)
+            ->update([
+                'status' => OrderStatus::Processing->value,
+                'delivery_attempts' => DB::raw('delivery_attempts + 1'),
+            ]);
+
+        if ($claimed === 0) {
             Log::info('DeliverBundleJob skipped: order not in paid state', [
                 'order' => $order->reference,
                 'status' => $order->status->value,
@@ -63,74 +76,85 @@ class DeliverBundleJob implements ShouldQueue
             return;
         }
 
-        $order->update([
-            'status' => OrderStatus::Processing,
-            'delivery_attempts' => $order->delivery_attempts + 1,
-        ]);
+        $order->refresh()->load(['product.network', 'customer']);
 
         try {
             $result = $provider->deliver($order);
         } catch (DeliveryException $e) {
             if ($e->permanent) {
                 /* No amount of retrying fixes this. Give the money back now. */
-                $orders->markFailed($order, $e->getMessage());
-                $this->refundQuietly($refunds, $order, $e->getMessage());
+                $resolution->resolve($order, [
+                    'state' => DeliveryState::Failed,
+                    'message' => $e->getMessage(),
+                    'provider' => $provider->key(),
+                    'permanent' => true,
+                ]);
 
                 return;   /* Swallowed deliberately: the job succeeded at doing the right thing. */
             }
 
-            $order->update(['status' => OrderStatus::Paid]);   /* Allow the retry. */
+            $this->releaseForRetry($order);
 
             throw $e;
         }
 
-        if ($result['success']) {
-            $order->update(['provider_reference' => $result['reference'] ?? null]);
-            $orders->markDelivered($order);
+        if ($result['state'] === DeliveryState::Processing) {
+            /* Accepted. From here the purchase must never be repeated: the
+               poller asks for the outcome and the webhook may beat it. */
+            $resolution->resolve($order, $result);
 
-            $sms->send(
-                $order->recipient_msisdn,
-                'Datari: your '.$order->product->volume_label
-                .' is loaded. Ref '.$order->reference.'. Thank you.',
-            );
+            PollDeliveryStatusJob::dispatch($order->id)
+                ->delay(now()->addSeconds(max(1, (int) $settings->get('delivery.poll_initial_seconds', 30))));
 
             return;
         }
 
-        $order->update(['status' => OrderStatus::Paid]);
+        if ($result['state'] === DeliveryState::Delivered) {
+            $resolution->resolve($order, $result);
+
+            return;
+        }
+
+        /* Failed without an exception. Permanent means refund now; failoverable
+           (every provider in the chain failed transiently) means job retry,
+           then the failed() refund below. */
+        if ($result['permanent']) {
+            $resolution->resolve($order, $result);
+
+            return;
+        }
+
+        $this->releaseForRetry($order);
 
         throw new DeliveryException($result['message'] ?? 'Provider delivery failed');
     }
 
+    /** Back to paid so the queue retry can claim it again — only if still ours. */
+    private function releaseForRetry(Order $order): void
+    {
+        Order::whereKey($order->getKey())
+            ->where('status', OrderStatus::Processing->value)
+            ->whereNull('delivery_accepted_at')
+            ->update(['status' => OrderStatus::Paid->value]);
+    }
+
     /**
      * Last attempt has been used. The money is ours and the bundle is not theirs.
-     * Refund without being asked.
+     * Refund without being asked — but only if the order never got accepted;
+     * an accepted order is resolved by polling/webhook/timeout, not here.
      */
     public function failed(Throwable $e): void
     {
         $order = Order::with(['product', 'customer'])->find($this->orderId);
 
-        if (! $order) {
+        if (! $order || $order->delivery_accepted_at !== null) {
             return;
         }
 
-        app(OrderService::class)->markFailed($order, $e->getMessage());
-
-        $this->refundQuietly(app(RefundService::class), $order, 'Delivery failed after '.$this->tries.' attempts.');
-    }
-
-    /** A refund that itself fails must be loud in the logs, not fatal in the queue. */
-    private function refundQuietly(RefundService $refunds, Order $order, string $reason): void
-    {
-        try {
-            $refunds->refund($order, $reason);
-        } catch (Throwable $e) {
-            Log::critical('AUTO-REFUND FAILED. Customer is out of pocket. Refund by hand.', [
-                'order' => $order->reference,
-                'amount_pesewas' => $order->selling_price_pesewas,
-                'customer' => $order->customer->msisdn,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        app(DeliveryResolutionService::class)->resolve($order, [
+            'state' => DeliveryState::Failed,
+            'message' => $e->getMessage(),
+            'permanent' => true,
+        ]);
     }
 }

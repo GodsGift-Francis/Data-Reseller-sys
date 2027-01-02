@@ -1,5 +1,53 @@
 # Changelog
 
+## Sprint 1 code prep — async delivery (2027-01-02)
+
+Provider-agnostic async delivery, so a real upstream can be wired in Settings
+without code changes. Delivery still defaults to the mock driver; no provider
+signup, float, or live keys are involved.
+
+- **Async confirmation:** providers that accept first (`PROCESSING`) now leave
+  the order in Processing with provider/reference/accepted-at recorded. A
+  polling job (exponential backoff, 90-minute default timeout, then
+  auto-refund) and a signed webhook (`POST /webhooks/delivery/{primary,secondary}`,
+  HMAC-SHA256, per-provider secret/header/payload mapping) resolve it.
+  Resolution is a conditional UPDATE, so webhook/poll/duplicate races resolve
+  exactly once — one delivered SMS, one refund. A scheduler sweep re-polls
+  stranded processing orders; `/health` only alarms once processing outlives
+  the confirmation timeout.
+- **Failover safety:** an accepted/processing order never fails over (double
+  load), a genuinely bad order (validation 4xx, no provider code) never fails
+  over, and an empty float (HTTP 402 or insufficient-balance body), outage
+  (429/5xx/connection), or this-account auth failure does. Ambiguous soft
+  failures are final. The purchase POST is no longer blindly HTTP-retried.
+- **Field mapping:** `field_network` (e.g. `networkKey`) from per-bundle
+  `provider_network` or the Settings network map; `send_amount` toggle,
+  amount source (selling|cost) and unit; blank field names omit the field.
+  Status mapping via `status_path` + delivered/processing/failed value lists
+  (legacy success_path/success_value still honoured); unknown statuses are
+  treated as processing, never guessed.
+- **Settings UI:** `failover` driver, full secondary-provider section, balance
+  endpoint/path/unit/threshold for both providers (both checked by
+  `provider:balance`), async poll settings, webhook secrets (write-only,
+  encrypted), and async mock drill outcomes.
+- Tests: 77 passing (15 new async/failover/webhook tests, 8 rehearsal-finding tests), Pint and PHPStan
+  level 5 clean from a clean bootstrap.
+
+Also fixed from the Sprint 2+4 rehearsal: **F1** refund retry job + scheduled
+`refunds:retry` sweep (backoff, owner alert after 5 attempts, customer
+"sorting your refund" SMS after 3, non-zero exit while outstanding);
+**F2** `reconcile`/`provider:balance` no longer crash on unreachable
+endpoints; **F4** explicit 15s timeouts on refund/reconcile/simulate HTTP;
+**F3** `paystack:simulate` exits non-zero unless the drill body is exactly
+`OK`; **F5** daily cap counts money-at-risk orders (paid/processing/delivered
+paid today), not pending/failed/refunded.
+
+Still blocked on the owner: provider choice/signup + API price list, cost +
+provider codes for the 30 bundles, Paystack test keys (Sprint 2), and pasting
+the corrected `ci.yml` on GitHub (the Muse GitHub App cannot modify workflow
+files).
+
+
 ## Sprint 0 — first execution (2027-01-02)
 
 Bootstrapped on PHP 8.3 / Laravel 12 and ran the verify gate for the first

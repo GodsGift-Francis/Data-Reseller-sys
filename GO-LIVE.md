@@ -15,11 +15,22 @@ the first real problems surface.
 
 ## Sprint 1 — Prove delivery, no money involved
 
-1. Choose an upstream: Xpresportal, 1Get, or Hubnet are the common Ghanaian reseller
-   APIs; Hubtel and Africa's Talking are enterprise alternatives. Get their API docs.
+1. Choose an upstream. Research (SPRINT1-PREP.md, 2027-01-02) recommends DataHub
+   Ghana as primary and HashCommerceGH as failover; Xpresportal/1Get could not be
+   verified as public Ghana reseller APIs and Hubnet has no public docs, so if you
+   already have an account/docs for those, that changes the choice. Get the API
+   price list at your account tier before filling cost prices.
 2. In Settings > Delivery, set the driver to `http` and fill the endpoint, auth, and
-   field mapping. Leave Paystack alone.
-3. On Catalogue > Cost prices, set every bundle's cost and `provider_code`.
+   field mapping. Leave Paystack alone. Credible providers are asynchronous
+   (accept `PROCESSING`, confirm later), and the driver now handles that: set
+   `status_path` + delivered/processing/failed values, the status endpoint for
+   polling and/or the webhook secret for `POST /webhooks/delivery/primary`
+   (HMAC-SHA256, header configurable). If the provider needs a network field
+   (e.g. DataHub `networkKey`), set `field_network` plus the network map, or a
+   per-bundle `provider_network` on Cost prices. If it documents no amount
+   field, turn `send_amount` off.
+3. On Catalogue > Cost prices, set every bundle's cost, `provider_code`, and
+   `provider_network` where the provider needs one.
 4. Preview the request without sending anything:
 
        php artisan delivery:test MTN-1GB-30D 0244123456 --dry
@@ -30,7 +41,11 @@ the first real problems surface.
 
        php artisan delivery:test MTN-1GB-30D 0244123456 --live
 
-When it lands, Sprint 1 is done.
+An async provider will answer `PROCESSING` first: the order stays in Processing
+and the poller (backoff, 90-minute default timeout, then auto-refund) or the
+signed webhook confirms it. Accepted orders are never retried or failed over —
+that is what prevents a double load. When the bundle lands and the order flips
+to Delivered, Sprint 1 is done.
 
 ## Sprint 2 — Prove payment in test mode
 
@@ -59,13 +74,16 @@ fires. Set Settings > Orders > Mock outcome and place an order through the porta
     fail_permanent   the order must auto-refund and SMS immediately
     fail_transient   it must retry, then refund
     soft_fail        provider says no; it must retry, then refund
+    processing_then_success  accepts, poller confirms delivered, one SMS
+    processing_forever       accepts, never confirms; poll timeout refunds
 
 Watch the order status, the refund, and the SMS. Do not go live until you have seen
 the auto-refund work.
 
 ## Sprint 5 — The money safety net
 
-Configure the upstream balance endpoint in Settings > Delivery, and set an alert phone
+Configure the upstream balance endpoint/path/unit/threshold in Settings > Delivery
+(primary and, under failover, secondary — both are checked), and set an alert phone
 in Settings > Orders. Then schedule (the app already registers these; just run the
 scheduler):
 
@@ -73,7 +91,10 @@ scheduler):
     php artisan provider:balance       alerts before the float runs dry, hourly
 
 `reconcile` exits non-zero and logs CRITICAL when a charge has no fulfilled order, so
-a cron wrapper can page you. Point your uptime monitor at `/health`, which returns 503
+a cron wrapper can page you. `refunds:retry` runs every five minutes: a refund
+Paystack could not take is retried with backoff until it lands, the owner is
+alerted after repeated failures, and the customer is texted that their refund
+is being sorted — a failed refund never sits silent. Point your uptime monitor at `/health`, which returns 503
 when a paid order has gone undelivered for ten minutes.
 
 ## Sprint 6 — Soft launch behind a cap
@@ -81,7 +102,9 @@ when a paid order has gone undelivered for ten minutes.
 A handful of real customers, watched. In Settings > Orders:
 
     Accept new orders    the kill switch; off halts every channel instantly
-    Daily order cap      set low so a bug cannot drain the float overnight
+    Daily order cap      set low so a bug cannot drain the float overnight;
+                         counts paid/processing/delivered orders paid today
+                         (money at risk), not pending/failed/refunded
 
 Watch delivery success rate, refund rate, and actual margin per network now that cost
 prices are in.
@@ -90,7 +113,9 @@ prices are in.
 
 Lift the cap, provision the USSD short code at `/webhooks/ussd`, get a WhatsApp
 template approved, open the portal. For resilience, set the driver to `failover` and
-configure a second provider under the `delivery.secondary.*` settings keys. Delivery
-then tries the primary and falls through to the secondary on an outage, without
-shopping a genuinely bad order around. One aggregator's bad hour stops being your
+configure the secondary provider in Settings > Delivery (same field set, including
+its own status endpoint, webhook secret at `/webhooks/delivery/secondary`, and
+balance check). Delivery then tries the primary and falls through to the secondary
+on an outage or an empty float (402/insufficient-balance), without shopping a
+genuinely bad order around and never after the primary has accepted the order. One aggregator's bad hour stops being your
 outage.
