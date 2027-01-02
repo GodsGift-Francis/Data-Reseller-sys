@@ -38,7 +38,7 @@ Paystack test keys only. Run a tunnel (cloudflared or ngrok) and register it as 
 test webhook, then buy through the portal with a test instrument. Or exercise the
 paid-to-delivered path with no tunnel at all:
 
-    php artisan paystack:simulate SDG-XXXXXXXX
+    php artisan paystack:simulate DTR-XXXXXXXX
 
 This posts a correctly-signed test webhook to your own endpoint. It refuses to run
 against a live key. Confirm the guards reject a wrong amount and a bad signature (the

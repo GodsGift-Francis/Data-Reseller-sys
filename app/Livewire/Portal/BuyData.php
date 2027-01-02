@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Services\MsisdnService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -27,10 +28,43 @@ class BuyData extends Component
 
     public ?string $error = null;
 
+    /**
+     * Clear any previously picked bundle if the buyer changes the recipient number
+     * to a different carrier, preventing stale cross-network selections.
+     */
+    public function updatedRecipient(string $value): void
+    {
+        $this->error = null;
+
+        $msisdn = app(MsisdnService::class)->normalise($value);
+        $detected = $msisdn !== '' ? Network::forMsisdn($msisdn) : null;
+
+        if ($this->productId !== null && (! $detected || $detected->id !== $this->networkId)) {
+            $this->productId = null;
+        }
+
+        $this->networkId = $detected?->id;
+    }
+
     #[Computed]
-    public function networks()
+    public function networks(): Collection
     {
         return Network::active()->orderBy('sort_order')->get();
+    }
+
+    /**
+     * Read-only lowest selling price per active carrier so first-time visitors
+     * see transparent pricing before typing a number. Strictly no cost/margin fields.
+     */
+    #[Computed]
+    public function startingPrices(): Collection
+    {
+        return Network::active()
+            ->orderBy('sort_order')
+            ->withMin(['products as min_selling_price_pesewas' => fn ($q) => $q->active()], 'selling_price_pesewas')
+            ->get()
+            ->filter(fn (Network $n) => $n->min_selling_price_pesewas !== null)
+            ->values();
     }
 
     /**
@@ -39,7 +73,7 @@ class BuyData extends Component
      * onto a Telecel line, so the number decides the network, not the customer.
      */
     #[Computed]
-    public function products()
+    public function products(): Collection
     {
         $msisdn = app(MsisdnService::class)->normalise($this->recipient);
 
@@ -62,6 +96,29 @@ class BuyData extends Component
         $msisdn = app(MsisdnService::class)->normalise($this->recipient);
 
         return $msisdn !== '' ? Network::forMsisdn($msisdn) : null;
+    }
+
+    #[Computed]
+    public function formattedRecipient(): string
+    {
+        $msisdn = app(MsisdnService::class)->normalise($this->recipient);
+        if ($msisdn === '') {
+            return '';
+        }
+
+        $local = app(MsisdnService::class)->toLocal($msisdn);
+
+        return trim(substr($local, 0, 3) . ' ' . substr($local, 3, 3) . ' ' . substr($local, 6, 4));
+    }
+
+    #[Computed]
+    public function selectedProduct(): ?Product
+    {
+        if (! $this->productId) {
+            return null;
+        }
+
+        return $this->products->firstWhere('id', $this->productId);
     }
 
     public function checkout(MsisdnService $msisdns, OrderService $orders, PaymentService $payments)

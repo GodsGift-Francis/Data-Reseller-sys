@@ -43,7 +43,7 @@ it('accepts orders when the kill switch is on', function () {
 
     $order = $this->orders->place($this->customer, $this->product, '+233244123456');
 
-    expect($order->reference)->toStartWith('SDG-');
+    expect($order->reference)->toStartWith('DTR-');
 });
 
 it('stops taking orders once the daily cap is reached', function () {

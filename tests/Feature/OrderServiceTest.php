@@ -63,6 +63,6 @@ it('issues a unique readable reference', function () {
     $a = $this->service->place($this->customer, $this->product, '+233244123456');
     $b = $this->service->place($this->customer, $this->product, '+233244123456');
 
-    expect($a->reference)->toStartWith('SDG-')
+    expect($a->reference)->toStartWith('DTR-')
         ->and($a->reference)->not->toBe($b->reference);
 });

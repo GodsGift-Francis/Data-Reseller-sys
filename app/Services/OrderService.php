@@ -134,11 +134,11 @@ class OrderService
         return $order->fresh();
     }
 
-    /** SDG-8UPPERCASE. Short enough to read aloud over the phone. */
+    /** DTR-8UPPERCASE. Short enough to read aloud over the phone. */
     private function generateReference(): string
     {
         do {
-            $reference = 'SDG-' . Str::upper(Str::random(8));
+            $reference = 'DTR-' . Str::upper(Str::random(8));
         } while (Order::where('reference', $reference)->exists());
 
         return $reference;

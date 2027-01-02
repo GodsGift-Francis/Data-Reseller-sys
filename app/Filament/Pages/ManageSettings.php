@@ -68,6 +68,9 @@ class ManageSettings extends Page implements HasForms
             'orders_daily_cap' => (int) $settings->get('orders.daily_cap', 0),
             'alerts_phone' => $settings->get('alerts.phone'),
             'delivery_mock_outcome' => $settings->get('delivery.mock_outcome', 'success'),
+            'ussd_enabled' => (bool) $settings->get('ussd.enabled', true),
+            'ussd_gateway' => $settings->get('ussd.gateway', 'auto'),
+            'ussd_payment_mode' => $settings->get('ussd.payment_mode', 'sms_link'),
         ]);
     }
 
@@ -216,6 +219,36 @@ class ManageSettings extends Page implements HasForms
                             ->helperText('Only used when the delivery driver is Mock. Lets you rehearse failures safely.'),
                     ]),
 
+                    Tabs\Tab::make('USSD')->schema([
+                        Toggle::make('ussd_enabled')
+                            ->label('Enable USSD ordering')
+                            ->helperText('Turn off to show a temporary maintenance message on *415*13*1226#.'),
+                        Select::make('ussd_gateway')
+                            ->label('Aggregator protocol')
+                            ->options([
+                                'auto' => 'Auto-detect (recommended)',
+                                'arkesel' => 'Arkesel',
+                                'nalo' => 'Nalo Solutions',
+                                'hubtel' => 'Hubtel',
+                                'africastalking' => "Africa's Talking",
+                            ])
+                            ->default('auto')
+                            ->helperText('Callback URL: /webhooks/ussd'),
+                        Select::make('ussd_payment_mode')
+                            ->label('Payment completion mode')
+                            ->options([
+                                'sms_link' => 'SMS checkout link (safest default)',
+                                'momo_prompt' => 'Direct Mobile Money PIN prompt (falls back to SMS)',
+                            ])
+                            ->default('sms_link'),
+                        TextInput::make('ussd_webhook_secret')
+                            ->label('Webhook secret token (optional)')
+                            ->password()
+                            ->revealable()
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->helperText('Stored encrypted. Send via X-USSD-Secret header, Bearer token, or ?token=. Leave blank to keep current value.'),
+                    ]),
+
                     Tabs\Tab::make('Automation')->schema([
                         TextInput::make('n8n_webhook')->label('n8n webhook URL')->url(),
                     ]),
@@ -259,6 +292,9 @@ class ManageSettings extends Page implements HasForms
         $settings->set('orders.daily_cap', (int) ($state['orders_daily_cap'] ?? 0), 'orders');
         $settings->set('alerts.phone', $state['alerts_phone'] ?? null, 'alerts');
         $settings->set('delivery.mock_outcome', $state['delivery_mock_outcome'] ?? 'success', 'delivery');
+        $settings->set('ussd.enabled', (bool) ($state['ussd_enabled'] ?? true), 'ussd');
+        $settings->set('ussd.gateway', $state['ussd_gateway'] ?? 'auto', 'ussd');
+        $settings->set('ussd.payment_mode', $state['ussd_payment_mode'] ?? 'sms_link', 'ussd');
 
         foreach ([
             'whatsapp_access_token' => ['whatsapp.access_token', 'whatsapp'],
@@ -267,6 +303,7 @@ class ManageSettings extends Page implements HasForms
             'paystack_secret' => ['payments.paystack_secret', 'payments'],
             'delivery_auth_token' => ['delivery.auth_token', 'delivery'],
             'sms_api_key' => ['sms.api_key', 'sms'],
+            'ussd_webhook_secret' => ['ussd.webhook_secret', 'ussd'],
         ] as $field => [$key, $group]) {
             if (filled($state[$field] ?? null)) {
                 $settings->set($key, $state[$field], $group, encrypted: true);

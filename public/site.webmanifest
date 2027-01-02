@@ -1,0 +1,27 @@
+{
+  "name": "Datari — Instant Ghana Data Bundles",
+  "short_name": "Datari",
+  "description": "Buy non-expiry MTN, Telecel, and AirtelTigo data bundles in Ghana with Mobile Money. Instant delivery.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/images/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

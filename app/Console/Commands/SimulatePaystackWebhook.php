@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Http;
  * posts it to our own endpoint, so the whole chain (verify signature, match amount,
  * mark paid, dispatch delivery) can be exercised on a laptop.
  *
- *   php artisan paystack:simulate SDG-ABC12345
+ *   php artisan paystack:simulate DTR-ABC12345
  *
  * Test mode only. It refuses to run when Paystack is set to live keys.
  */

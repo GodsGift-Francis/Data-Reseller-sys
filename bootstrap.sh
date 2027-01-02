@@ -63,6 +63,8 @@ cp -R "${SRC}/database/." database/
 cp -R "${SRC}/routes/." routes/
 cp -R "${SRC}/config/." config/
 cp -R "${SRC}/resources/." resources/
+mkdir -p public
+cp -R "${SRC}/public/." public/
 cp -R "${SRC}/docker" .
 cp -R "${SRC}/tests/." tests/
 # The skeleton's example test requests "/", which needs a compiled Vite manifest and

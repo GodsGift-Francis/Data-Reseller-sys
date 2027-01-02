@@ -43,6 +43,52 @@ class PaymentService
         return $response['data'];
     }
 
+    /**
+     * Trigger a direct Ghana Mobile Money PIN prompt via Paystack's Charge API.
+     * Ideal for USSD sessions where buyers cannot tap a browser checkout URL.
+     *
+     * @return array{status: string, reference: string, display_text: string}
+     */
+    public function chargeMobileMoney(Order $order, string $payerMsisdn, string $networkCode): array
+    {
+        $provider = match (strtolower($networkCode)) {
+            'mtn' => 'mtn',
+            'telecel', 'vodafone', 'vod' => 'vod',
+            'airteltigo', 'at', 'tgo' => 'tgo',
+            default => 'mtn',
+        };
+
+        $localPhone = app(MsisdnService::class)->toLocal($payerMsisdn);
+
+        $response = Http::withToken($this->secretKey())
+            ->acceptJson()
+            ->timeout(20)
+            ->post('https://api.paystack.co/charge', [
+                'amount' => $order->selling_price_pesewas,
+                'currency' => 'GHS',
+                'email' => $order->customer->email ?: $this->placeholderEmail($order),
+                'reference' => $order->reference,
+                'mobile_money' => [
+                    'phone' => $localPhone,
+                    'provider' => $provider,
+                ],
+                'metadata' => [
+                    'order_id' => $order->id,
+                    'recipient' => $order->recipient_msisdn,
+                    'payer' => $payerMsisdn,
+                    'channel' => $order->channel->value,
+                ],
+            ])
+            ->throw()
+            ->json('data', []);
+
+        return [
+            'status' => (string) ($response['status'] ?? 'pending'),
+            'reference' => (string) ($response['reference'] ?? $order->reference),
+            'display_text' => (string) ($response['display_text'] ?? 'Check your phone to approve the Mobile Money prompt.'),
+        ];
+    }
+
     /** Never trust the browser redirect. Confirm the amount with Paystack itself. */
     public function verify(string $reference): array
     {

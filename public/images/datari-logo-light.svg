@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 40" width="156" height="40" fill="none" role="img" aria-label="Datari">
+  <rect width="40" height="40" rx="10" fill="#047857"/>
+  <path d="M11 10.5H19.5C25.299 10.5 30 14.7533 30 20C30 25.2467 25.299 29.5 19.5 29.5H11V10.5Z" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M17.5 16.5L22 20L17.5 23.5" stroke="#6EE7B7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="51" y="27.5" fill="#0B1220" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.8">Da<tspan fill="#047857">tari</tspan></text>
+</svg>

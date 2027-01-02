@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
-            $table->string('reference', 20)->unique();        // SDG-XXXXXXXX
+            $table->string('reference', 20)->unique();        // DTR-XXXXXXXX
             $table->foreignId('customer_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained()->restrictOnDelete();
             $table->string('recipient_msisdn', 13);           // may differ from buyer

@@ -38,13 +38,18 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->passwordReset()
             ->colors([
-                'primary' => Color::Emerald,
+                'primary' => Color::hex('#047857'),
                 'danger' => Color::Rose,
                 'warning' => Color::Amber,
-                'success' => Color::Emerald,
+                'success' => Color::Teal,
                 'info' => Color::Sky,
             ])
+            ->font('Inter')
             ->brandName('Datari')
+            ->brandLogo(fn () => asset('images/datari-logo-light.svg'))
+            ->darkModeBrandLogo(fn () => asset('images/datari-logo-dark.svg'))
+            ->brandLogoHeight('2rem')
+            ->favicon(fn () => asset('favicon.svg'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')

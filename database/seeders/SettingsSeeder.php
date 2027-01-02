@@ -27,6 +27,9 @@ class SettingsSeeder extends Seeder
             ['group' => 'orders', 'key' => 'orders.daily_cap', 'value' => 0],
             ['group' => 'delivery', 'key' => 'delivery.mock_outcome', 'value' => 'success'],
             ['group' => 'alerts', 'key' => 'alerts.phone', 'value' => null],
+            ['group' => 'ussd', 'key' => 'ussd.enabled', 'value' => true],
+            ['group' => 'ussd', 'key' => 'ussd.gateway', 'value' => 'auto'],
+            ['group' => 'ussd', 'key' => 'ussd.payment_mode', 'value' => 'sms_link'],
         ];
 
         foreach ($settings as $setting) {
