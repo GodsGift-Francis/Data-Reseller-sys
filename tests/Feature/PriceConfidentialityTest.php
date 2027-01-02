@@ -7,6 +7,7 @@ use App\Http\Resources\ProductResource;
 use App\Models\Network;
 use App\Models\Product;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Http\Request;
 
 /**
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
  * never reach a customer surface. If any of these fail, do not deploy.
  */
 beforeEach(function () {
-    $this->seed(Database\Seeders\RoleSeeder::class);
+    $this->seed(RoleSeeder::class);
 
     $this->network = Network::create([
         'code' => 'mtn',

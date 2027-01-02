@@ -16,9 +16,7 @@ use Illuminate\Support\Facades\Http;
  */
 class PaymentService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     /** @return array{authorization_url: string, access_code: string, reference: string} */
     public function initialise(Order $order, string $callbackUrl): array
@@ -119,6 +117,6 @@ class PaymentService
     /** Paystack requires an email. A customer who bought over USSD has none. */
     private function placeholderEmail(Order $order): string
     {
-        return 'customer+' . ltrim($order->customer->msisdn, '+') . '@datari.app';
+        return 'customer+'.ltrim($order->customer->msisdn, '+').'@datari.app';
     }
 }

@@ -7,12 +7,37 @@ namespace App\Models;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property int $network_id
+ * @property string $sku
+ * @property string|null $provider_code
+ * @property string $name
+ * @property int $volume_mb
+ * @property int $validity_days
+ * @property int $base_price_pesewas
+ * @property int $selling_price_pesewas
+ * @property bool $is_active
+ * @property bool $is_featured
+ * @property int $sort_order
+ * @property string|null $description
+ * @property-read Money $selling_price
+ * @property-read Money $base_price
+ * @property-read int $margin_pesewas
+ * @property-read string $volume_label
+ * @property-read string $validity_label
+ * @property-read Network $network
+ * @property-read Collection<int, Order> $orders
+ *
+ * @method static Builder<Product> active()
+ */
 class Product extends Model
 {
     use HasFactory;
@@ -52,11 +77,13 @@ class Product extends Model
         ];
     }
 
+    /** @return BelongsTo<Network, $this> */
     public function network(): BelongsTo
     {
         return $this->belongsTo(Network::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
@@ -89,11 +116,11 @@ class Product extends Model
     {
         return Attribute::get(function (): string {
             if ($this->volume_mb < 1000) {
-                return $this->volume_mb . ' MB';
+                return $this->volume_mb.' MB';
             }
             $gb = $this->volume_mb / 1000;
 
-            return rtrim(rtrim(number_format($gb, 1), '0'), '.') . ' GB';
+            return rtrim(rtrim(number_format($gb, 1), '0'), '.').' GB';
         });
     }
 
@@ -101,6 +128,6 @@ class Product extends Model
     {
         return Attribute::get(fn (): string => $this->validity_days === 0
             ? 'Non-expiry'
-            : $this->validity_days . ' day' . ($this->validity_days === 1 ? '' : 's'));
+            : $this->validity_days.' day'.($this->validity_days === 1 ? '' : 's'));
     }
 }

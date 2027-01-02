@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Jobs\PublishSocialPostJob;
 use App\Jobs\SendCampaignJob;
 use App\Models\Campaign;
+use App\Models\Order;
 use App\Models\SocialPost;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 /* Scheduled campaigns. Runs every minute; the queries are indexed and cheap. */
@@ -26,12 +29,12 @@ Schedule::call(function (): void {
  * quietly. The owner should hear it from the system, not from the customer.
  */
 Schedule::call(function (): void {
-    $stuck = App\Models\Order::where('status', App\Enums\OrderStatus::Paid->value)
+    $stuck = Order::where('status', OrderStatus::Paid->value)
         ->where('paid_at', '<', now()->subMinutes(10))
         ->count();
 
     if ($stuck > 0) {
-        Illuminate\Support\Facades\Log::error("{$stuck} paid orders have not been delivered for over 10 minutes.");
+        Log::error("{$stuck} paid orders have not been delivered for over 10 minutes.");
     }
 })->everyFiveMinutes()->name('stuck-order-check');
 

@@ -24,11 +24,11 @@ class BusinessOverview extends StatsOverviewWidget
         $today = (int) Order::revenueBearing()->whereDate('created_at', today())->sum('selling_price_pesewas');
 
         $stats = [
-            Stat::make('Revenue today', 'GHS ' . number_format($today / 100, 2))
-                ->description(Order::whereDate('created_at', today())->count() . ' orders today')
+            Stat::make('Revenue today', 'GHS '.number_format($today / 100, 2))
+                ->description(Order::whereDate('created_at', today())->count().' orders today')
                 ->color('success'),
 
-            Stat::make('Revenue all time', 'GHS ' . number_format($revenue / 100, 2)),
+            Stat::make('Revenue all time', 'GHS '.number_format($revenue / 100, 2)),
 
             Stat::make('Customers', Customer::count()),
 
@@ -40,7 +40,7 @@ class BusinessOverview extends StatsOverviewWidget
                 ->selectRaw('COALESCE(SUM(selling_price_pesewas - base_price_pesewas), 0) AS p')
                 ->value('p');
 
-            $stats[] = Stat::make('Profit all time', 'GHS ' . number_format($profit / 100, 2))
+            $stats[] = Stat::make('Profit all time', 'GHS '.number_format($profit / 100, 2))
                 ->description('Owner only')
                 ->color('warning');
         }

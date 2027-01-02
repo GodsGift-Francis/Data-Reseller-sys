@@ -51,7 +51,7 @@ class MsisdnService
             return '';
         }
 
-        return '+233' . $d;
+        return '+233'.$d;
     }
 
     public function isValid(string $raw): bool
@@ -64,6 +64,6 @@ class MsisdnService
     {
         $d = preg_replace('/\D+/', '', $e164) ?? '';
 
-        return str_starts_with($d, '233') ? '0' . substr($d, 3) : $d;
+        return str_starts_with($d, '233') ? '0'.substr($d, 3) : $d;
     }
 }

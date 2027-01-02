@@ -16,12 +16,14 @@ use App\Services\RefundService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -69,16 +71,16 @@ class OrderResource extends Resource
             Section::make('Money')->columns(3)->schema([
                 TextEntry::make('selling_price_pesewas')
                     ->label('Charged')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2)),
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2)),
 
                 TextEntry::make('base_price_pesewas')
                     ->label('Cost')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2))
                     ->visible($canSeeMargin),
 
                 TextEntry::make('margin_pesewas')
                     ->label('Profit')
-                    ->state(fn (Order $record): string => 'GHS ' . number_format($record->margin_pesewas / 100, 2))
+                    ->state(fn (Order $record): string => 'GHS '.number_format($record->margin_pesewas / 100, 2))
                     ->visible($canSeeMargin),
 
                 TextEntry::make('payment_reference')->placeholder('None'),
@@ -106,17 +108,17 @@ class OrderResource extends Resource
 
                 TextColumn::make('selling_price_pesewas')
                     ->label('Charged')
-                    ->formatStateUsing(fn (int $state): string => 'GHS ' . number_format($state / 100, 2))
+                    ->formatStateUsing(fn (int $state): string => 'GHS '.number_format($state / 100, 2))
                     ->sortable()
                     ->summarize(
-                        \Filament\Tables\Columns\Summarizers\Sum::make()
+                        Sum::make()
                             ->label('Revenue')
-                            ->formatStateUsing(fn ($state): string => 'GHS ' . number_format(((int) $state) / 100, 2))
+                            ->formatStateUsing(fn ($state): string => 'GHS '.number_format(((int) $state) / 100, 2))
                     ),
 
                 TextColumn::make('margin_pesewas')
                     ->label('Profit')
-                    ->state(fn (Order $record): string => 'GHS ' . number_format($record->margin_pesewas / 100, 2))
+                    ->state(fn (Order $record): string => 'GHS '.number_format($record->margin_pesewas / 100, 2))
                     ->visible($canSeeMargin)
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -162,7 +164,7 @@ class OrderResource extends Resource
                         DeliverBundleJob::dispatch($record->id);
 
                         Notification::make()
-                            ->title('Delivery queued for ' . $record->reference)
+                            ->title('Delivery queued for '.$record->reference)
                             ->success()
                             ->send();
                     }),
@@ -175,10 +177,10 @@ class OrderResource extends Resource
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalDescription(fn (Order $record): string => 'This returns GHS '
-                        . number_format($record->selling_price_pesewas / 100, 2)
-                        . ' to ' . $record->customer->msisdn . ' and cannot be undone.')
+                        .number_format($record->selling_price_pesewas / 100, 2)
+                        .' to '.$record->customer->msisdn.' and cannot be undone.')
                     ->schema([
-                        \Filament\Forms\Components\Textarea::make('reason')
+                        Textarea::make('reason')
                             ->required()
                             ->rows(2)
                             ->helperText('Recorded on the order and sent to the customer.'),
@@ -190,7 +192,7 @@ class OrderResource extends Resource
                         try {
                             $refunds->refund($record, $data['reason']);
 
-                            Notification::make()->title('Refunded ' . $record->reference)->success()->send();
+                            Notification::make()->title('Refunded '.$record->reference)->success()->send();
                         } catch (\Throwable $e) {
                             Notification::make()
                                 ->title('Refund failed')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\OrderChannel;
+use App\Exceptions\OrdersClosedException;
 use App\Models\Customer;
 use App\Models\Network;
 use App\Models\Order;
@@ -35,8 +36,7 @@ class OrderingFlow
         private readonly PaymentService $payments,
         private readonly SmsService $sms,
         private readonly SettingsService $settings,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array  $state  the conversation so far, empty on first contact
@@ -103,8 +103,8 @@ class OrderingFlow
 
         $candidates = [$raw];
         if (! str_starts_with($raw, 'DTR-') && ! str_starts_with($raw, 'SDG-')) {
-            $candidates[] = 'DTR-' . $raw;
-            $candidates[] = 'SDG-' . $raw;
+            $candidates[] = 'DTR-'.$raw;
+            $candidates[] = 'SDG-'.$raw;
         }
 
         $order = Order::with('product.network')->whereIn('reference', $candidates)->first();
@@ -119,10 +119,10 @@ class OrderingFlow
         return $this->result(
             [],
             "Ref: {$order->reference}\n"
-            . "{$order->product->network->name} {$order->product->volume_label}\n"
-            . "To: {$local}\n"
-            . "GHS {$price}\n"
-            . "Status: {$order->status->label()}",
+            ."{$order->product->network->name} {$order->product->volume_label}\n"
+            ."To: {$local}\n"
+            ."GHS {$price}\n"
+            ."Status: {$order->status->label()}",
             true,
             orderReference: $order->reference,
         );
@@ -159,7 +159,7 @@ class OrderingFlow
         if ($products->isEmpty()) {
             return $this->result(
                 [],
-                'We have no ' . $network->name . ' bundles right now. Try again later.',
+                'We have no '.$network->name.' bundles right now. Try again later.',
                 true,
             );
         }
@@ -176,13 +176,13 @@ class OrderingFlow
         }
 
         $lines = $products
-            ->map(fn (Product $p, int $i): string => ($i + 1) . '. ' . $p->volume_label
-                . ' GHS ' . number_format($p->selling_price_pesewas / 100, 2))
+            ->map(fn (Product $p, int $i): string => ($i + 1).'. '.$p->volume_label
+                .' GHS '.number_format($p->selling_price_pesewas / 100, 2))
             ->implode("\n");
 
         return $this->result(
             $nextState,
-            $network->name . " detected.\n\n" . $lines . "\n\nReply with the bundle number.",
+            $network->name." detected.\n\n".$lines."\n\nReply with the bundle number.",
             false,
         );
     }
@@ -202,7 +202,7 @@ class OrderingFlow
         $offset = $page * self::USSD_PAGE_SIZE;
         $slice = array_slice($products, $offset, self::USSD_PAGE_SIZE, true);
 
-        $lines = [$networkName . ' data (' . ($page + 1) . '/' . ($maxPage + 1) . '):'];
+        $lines = [$networkName.' data ('.($page + 1).'/'.($maxPage + 1).'):'];
         foreach ($slice as $index => $product) {
             $num = $index + 1;
             $price = number_format($product->selling_price_pesewas / 100, 2);
@@ -313,7 +313,7 @@ class OrderingFlow
 
         try {
             $order = $this->orders->place($buyer, $product, $recipient, $channel);
-        } catch (\App\Exceptions\OrdersClosedException $e) {
+        } catch (OrdersClosedException $e) {
             /* Not an error the customer caused. End the flow gently. */
             return $this->result([], $e->getMessage(), true);
         }
@@ -370,9 +370,9 @@ class OrderingFlow
             'terminal' => true,
             'checkout_url' => $checkout['authorization_url'],
             'order_reference' => $order->reference,
-            'reply' => $product->volume_label . ' for ' . $recipient . ', GHS ' . $price . ".\n\n"
-                . "Pay here and it lands automatically:\n" . $checkout['authorization_url'] . "\n\n"
-                . 'Ref ' . $order->reference,
+            'reply' => $product->volume_label.' for '.$recipient.', GHS '.$price.".\n\n"
+                ."Pay here and it lands automatically:\n".$checkout['authorization_url']."\n\n"
+                .'Ref '.$order->reference,
         ];
     }
 

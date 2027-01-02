@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Throwable;
 
+/** @property Schema $form */
 class BannerStudio extends Page implements HasForms
 {
     use InteractsWithForms;

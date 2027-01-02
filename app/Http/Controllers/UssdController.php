@@ -52,7 +52,7 @@ class UssdController extends Controller
             return $this->respond($gateway, 'USSD ordering is temporarily unavailable. Try again shortly.', false, $sessionId, $msisdn, 200, $userId);
         }
 
-        $key = 'ussd:' . $sessionId;
+        $key = 'ussd:'.$sessionId;
         $brand = (string) $settings->get('business.name', 'Datari');
 
         if ($isNew) {
@@ -175,7 +175,7 @@ class UssdController extends Controller
         if ($gateway === 'africastalking') {
             $prefix = $continue ? 'CON ' : 'END ';
 
-            return new Response($prefix . $message, $status, ['Content-Type' => 'text/plain; charset=UTF-8']);
+            return new Response($prefix.$message, $status, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
         if ($gateway === 'hubtel') {
@@ -218,10 +218,10 @@ class UssdController extends Controller
         $out = '';
 
         foreach ($lines as $line) {
-            if (mb_strlen($out . $line) + 1 > self::SCREEN_LIMIT) {
+            if (mb_strlen($out.$line) + 1 > self::SCREEN_LIMIT) {
                 break;
             }
-            $out .= ($out === '' ? '' : "\n") . $line;
+            $out .= ($out === '' ? '' : "\n").$line;
         }
 
         return $out;

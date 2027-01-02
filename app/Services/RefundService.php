@@ -25,8 +25,7 @@ class RefundService
     public function __construct(
         private readonly SettingsService $settings,
         private readonly SmsService $sms,
-    ) {
-    }
+    ) {}
 
     public function refund(Order $order, string $reason): Order
     {
@@ -63,7 +62,7 @@ class RefundService
                 'body' => $response->json(),
             ]);
 
-            throw new RuntimeException('Paystack refused the refund: ' . $response->body());
+            throw new RuntimeException('Paystack refused the refund: '.$response->body());
         }
 
         DB::transaction(function () use ($order, $reason, $response): void {
@@ -87,8 +86,8 @@ class RefundService
         $this->sms->send(
             $order->customer->msisdn,
             "Datari: your {$order->product->volume_label} could not be delivered, so we have refunded GHS "
-            . number_format($order->selling_price_pesewas / 100, 2)
-            . ". It returns to your wallet within 24 hours. Ref {$order->reference}.",
+            .number_format($order->selling_price_pesewas / 100, 2)
+            .". It returns to your wallet within 24 hours. Ref {$order->reference}.",
         );
 
         return $order->fresh();

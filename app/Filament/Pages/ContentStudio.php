@@ -20,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
+/** @property Schema $form */
 class ContentStudio extends Page implements HasForms
 {
     use InteractsWithForms;
@@ -48,8 +49,8 @@ class ContentStudio extends Page implements HasForms
                 Select::make('product_id')
                     ->label('Bundle')
                     ->options(fn () => Product::with('network')->active()->get()
-                        ->mapWithKeys(fn (Product $p) => [$p->id => $p->name . ' at GHS '
-                            . number_format($p->selling_price_pesewas / 100, 2)]))
+                        ->mapWithKeys(fn (Product $p) => [$p->id => $p->name.' at GHS '
+                            .number_format($p->selling_price_pesewas / 100, 2)]))
                     ->searchable()
                     ->required(),
 

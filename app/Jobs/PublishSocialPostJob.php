@@ -24,9 +24,7 @@ class PublishSocialPostJob implements ShouldQueue
 
     public array $backoff = [30, 120, 600];
 
-    public function __construct(public readonly int $socialPostId)
-    {
-    }
+    public function __construct(public readonly int $socialPostId) {}
 
     public function handle(SettingsService $settings): void
     {

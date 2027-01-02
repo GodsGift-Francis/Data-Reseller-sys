@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Models\Network;
 use App\Services\MsisdnService;
 
-beforeEach(fn () => $this->svc = new MsisdnService());
+beforeEach(fn () => $this->svc = new MsisdnService);
 
 it('normalises every real-world form of a Ghana number to E.164', function (string $raw, string $expected) {
     expect($this->svc->normalise($raw))->toBe($expected);

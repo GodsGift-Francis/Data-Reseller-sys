@@ -90,8 +90,8 @@ class DeliverBundleJob implements ShouldQueue
 
             $sms->send(
                 $order->recipient_msisdn,
-                'Datari: your ' . $order->product->volume_label
-                . ' is loaded. Ref ' . $order->reference . '. Thank you.',
+                'Datari: your '.$order->product->volume_label
+                .' is loaded. Ref '.$order->reference.'. Thank you.',
             );
 
             return;
@@ -116,7 +116,7 @@ class DeliverBundleJob implements ShouldQueue
 
         app(OrderService::class)->markFailed($order, $e->getMessage());
 
-        $this->refundQuietly(app(RefundService::class), $order, 'Delivery failed after ' . $this->tries . ' attempts.');
+        $this->refundQuietly(app(RefundService::class), $order, 'Delivery failed after '.$this->tries.' attempts.');
     }
 
     /** A refund that itself fails must be loud in the logs, not fatal in the queue. */

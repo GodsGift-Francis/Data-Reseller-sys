@@ -37,12 +37,12 @@ class BannerService
         [$width, $height] = self::PRESETS[$preset] ?? self::PRESETS['square'];
         $isWide = $preset === 'wide';
 
-        $headline ??= $product->volume_label . ' for GHS '
-            . number_format($product->selling_price_pesewas / 100, 2);
+        $headline ??= $product->volume_label.' for GHS '
+            .number_format($product->selling_price_pesewas / 100, 2);
 
-        $subline ??= $product->network->name . ' data  •  ' . $product->validity_label;
+        $subline ??= $product->network->name.' data  •  '.$product->validity_label;
 
-        $manager = new ImageManager(new Driver());
+        $manager = new ImageManager(new Driver);
 
         $brand = $product->network->brand_color ?: '#047857';
         $onBrand = $this->contrastInk($brand);
@@ -124,7 +124,7 @@ class BannerService
 
         /* High-contrast emerald CTA pill anchored cleanly inside social safe area */
         $ussd = app(SettingsService::class)->get('business.ussd', '*415*13*1226#');
-        $cta = 'Dial ' . $ussd;
+        $cta = 'Dial '.$ussd;
         $pillW = (int) ($width * ($isWide ? 0.42 : 0.62));
         $pillH = (int) ($isWide ? 68 : 96);
         $pillX = (int) (($width - $pillW) / 2);
@@ -144,7 +144,7 @@ class BannerService
             $f->valign('middle');
         });
 
-        $path = 'banners/' . Str::uuid() . '.jpg';
+        $path = 'banners/'.Str::uuid().'.jpg';
 
         Storage::disk(config('filesystems.default'))->put(
             $path,

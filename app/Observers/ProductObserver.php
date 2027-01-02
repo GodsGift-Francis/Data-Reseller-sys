@@ -29,7 +29,7 @@ class ProductObserver
         Cache::forget('catalogue:all');
 
         foreach (Network::pluck('code') as $code) {
-            Cache::forget('catalogue:' . $code);
+            Cache::forget('catalogue:'.$code);
         }
     }
 }

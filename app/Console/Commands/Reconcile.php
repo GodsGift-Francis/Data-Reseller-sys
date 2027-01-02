@@ -45,7 +45,7 @@ class Reconcile extends Command
             return self::FAILURE;
         }
 
-        $this->info('Reconciling ' . $date->toDateString());
+        $this->info('Reconciling '.$date->toDateString());
 
         $charges = $this->fetchSuccessfulCharges($secret, $date);
 
@@ -77,8 +77,8 @@ class Reconcile extends Command
             ->keys();
 
         $this->newLine();
-        $this->line('Paystack successful charges: ' . count($charges));
-        $this->line('Our orders that day:         ' . $ourOrders->count());
+        $this->line('Paystack successful charges: '.count($charges));
+        $this->line('Our orders that day:         '.$ourOrders->count());
 
         if ($moneyWithoutFulfilment === [] && $fulfilmentWithoutMoney->isEmpty()) {
             $this->info('Clean. Every charge has a fulfilled order and every fulfilled order has a charge.');
@@ -89,7 +89,7 @@ class Reconcile extends Command
         if ($moneyWithoutFulfilment !== []) {
             $this->error('MONEY WITHOUT FULFILMENT (customer paid, nothing delivered):');
             foreach ($moneyWithoutFulfilment as $ref => $amount) {
-                $this->line('  ' . $ref . '  GHS ' . number_format($amount / 100, 2));
+                $this->line('  '.$ref.'  GHS '.number_format($amount / 100, 2));
             }
             Log::critical('Reconcile found paid charges with no fulfilment', [
                 'date' => $date->toDateString(),
@@ -100,7 +100,7 @@ class Reconcile extends Command
         if ($fulfilmentWithoutMoney->isNotEmpty()) {
             $this->warn('FULFILMENT WITHOUT MONEY (delivered, no matching charge):');
             foreach ($fulfilmentWithoutMoney as $ref) {
-                $this->line('  ' . $ref);
+                $this->line('  '.$ref);
             }
         }
 
@@ -109,7 +109,7 @@ class Reconcile extends Command
     }
 
     /**
-     * @return array<string,int>|null  reference => amount in pesewas, or null on failure
+     * @return array<string,int>|null reference => amount in pesewas, or null on failure
      */
     private function fetchSuccessfulCharges(string $secret, Carbon $date): ?array
     {

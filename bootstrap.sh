@@ -74,9 +74,45 @@ cp -R "${SRC}/.github" .
 cp "${SRC}/docker-compose.yml" .
 cp "${SRC}/.env.example" .
 cp "${SRC}/README.md" .
+cp "${SRC}/verify.sh" .
+cp "${SRC}/phpstan.neon" .
+chmod +x verify.sh
 
 [ -f .env ] || cp .env.example .env
 php artisan key:generate
+
+# The skeleton .env has none of the Datari keys (owner account, business numbers,
+# Paystack/WhatsApp placeholders). Append any that are missing, with local-safe
+# defaults only -- real secrets are set by hand, never by this script.
+php -r '
+$env = file_get_contents(".env");
+$defaults = [
+    "BUSINESS_USSD" => "\"*415*13*1226#\"",
+    "BUSINESS_WHATSAPP" => "\"+233537054673\"",
+    "OWNER_NAME" => "\"Datari Owner\"",
+    "OWNER_EMAIL" => "owner@datari.app",
+    "OWNER_PASSWORD" => "change-me-now",
+    "PAYSTACK_SECRET_KEY" => "",
+    "PAYSTACK_PUBLIC_KEY" => "",
+    "WHATSAPP_PHONE_NUMBER_ID" => "",
+    "WHATSAPP_ACCESS_TOKEN" => "",
+    "WHATSAPP_VERIFY_TOKEN" => "",
+    "ANTHROPIC_API_KEY" => "",
+    "ARKESEL_API_KEY" => "",
+    "ARKESEL_SENDER_ID" => "Datari",
+    "N8N_WEBHOOK_URL" => "",
+];
+$added = [];
+foreach ($defaults as $key => $value) {
+    if (!preg_match("/^" . $key . "=/m", $env)) {
+        $added[] = $key . "=" . $value;
+    }
+}
+if ($added) {
+    file_put_contents(".env", rtrim($env) . "\n\n# Datari (added by bootstrap.sh)\n" . implode("\n", $added) . "\n");
+    echo "  added " . count($added) . " Datari keys to .env\n";
+}
+'
 
 echo "==> Publishing Horizon"
 php artisan horizon:install --no-interaction || php artisan vendor:publish --provider="Laravel\Horizon\HorizonServiceProvider" --no-interaction
@@ -111,6 +147,21 @@ if (!str_contains($s, "AdminPanelProvider")) {
     echo "  registered\n";
 } else { echo "  already registered\n"; }
 '
+
+# The provider registration above writes fully-qualified class names; normalise
+# the generated file so the Sprint 0 Pint gate passes on a fresh bootstrap.
+vendor/bin/pint bootstrap/providers.php >/dev/null 2>&1 || true
+
+echo "==> Building frontend assets"
+# The portal layout uses @vite; without a build the home page 500s on the
+# missing Vite manifest. Skip with a warning when Node is unavailable.
+if command -v npm >/dev/null; then
+    npm install --no-audit --no-fund >/dev/null 2>&1 && npm run build >/dev/null 2>&1 \
+        && echo "  assets built" \
+        || echo "  WARNING: asset build failed; run 'npm install && npm run build' before serving"
+else
+    echo "  WARNING: npm not found; run 'npm install && npm run build' before serving, or the portal will 500"
+fi
 
 cat <<'NEXT'
 

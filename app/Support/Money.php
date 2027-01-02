@@ -16,9 +16,7 @@ use Stringable;
  */
 final readonly class Money implements Stringable
 {
-    public function __construct(public int $pesewas)
-    {
-    }
+    public function __construct(public int $pesewas) {}
 
     public static function fromCedis(float|int|string $cedis): self
     {
@@ -47,7 +45,7 @@ final readonly class Money implements Stringable
 
     public function format(): string
     {
-        return 'GHS ' . number_format($this->toCedis(), 2);
+        return 'GHS '.number_format($this->toCedis(), 2);
     }
 
     public function __toString(): string

@@ -31,6 +31,6 @@ class DatabaseSeeder extends Seeder
 
         $owner->syncRoles([Role::SuperAdmin->value]);
 
-        $this->command->warn('Owner account: ' . $owner->email . '. Change the password immediately.');
+        $this->command->warn('Owner account: '.$owner->email.'. Change the password immediately.');
     }
 }

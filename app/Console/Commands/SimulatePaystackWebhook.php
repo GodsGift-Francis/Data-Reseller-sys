@@ -39,7 +39,7 @@ class SimulatePaystackWebhook extends Command
         $order = Order::where('reference', $this->argument('reference'))->first();
 
         if (! $order) {
-            $this->error('No order with reference ' . $this->argument('reference'));
+            $this->error('No order with reference '.$this->argument('reference'));
 
             return self::FAILURE;
         }
@@ -63,8 +63,8 @@ class SimulatePaystackWebhook extends Command
         ])->withBody($payload, 'application/json')
             ->post(route('webhooks.paystack'));
 
-        $this->line('Endpoint responded: ' . $response->status() . ' ' . $response->body());
-        $this->line('Order is now: <info>' . $order->fresh()->status->value . '</info>');
+        $this->line('Endpoint responded: '.$response->status().' '.$response->body());
+        $this->line('Order is now: <info>'.$order->fresh()->status->value.'</info>');
 
         return $response->successful() ? self::SUCCESS : self::FAILURE;
     }

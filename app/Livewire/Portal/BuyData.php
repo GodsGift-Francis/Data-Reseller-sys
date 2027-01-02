@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Portal;
 
 use App\Enums\OrderChannel;
+use App\Exceptions\OrdersClosedException;
 use App\Models\Customer;
 use App\Models\Network;
 use App\Models\Product;
@@ -16,6 +17,14 @@ use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
+/**
+ * @property-read Collection<int, Network> $networks
+ * @property-read Collection<int, Network> $startingPrices
+ * @property-read Collection<int, Product> $products
+ * @property-read Network|null $detectedNetwork
+ * @property-read string $formattedRecipient
+ * @property-read Product|null $selectedProduct
+ */
 class BuyData extends Component
 {
     public ?int $networkId = null;
@@ -108,7 +117,7 @@ class BuyData extends Component
 
         $local = app(MsisdnService::class)->toLocal($msisdn);
 
-        return trim(substr($local, 0, 3) . ' ' . substr($local, 3, 3) . ' ' . substr($local, 6, 4));
+        return trim(substr($local, 0, 3).' '.substr($local, 3, 3).' '.substr($local, 6, 4));
     }
 
     #[Computed]
@@ -128,7 +137,7 @@ class BuyData extends Component
         /* Creating a pending order costs nothing, which is exactly why it needs a
            limit: without one, anyone can spray thousands of them and poison every
            conversion figure you have. */
-        $key = 'checkout:' . request()->ip();
+        $key = 'checkout:'.request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, maxAttempts: 8)) {
             $this->error = 'Too many attempts. Wait a minute and try again.';
@@ -157,8 +166,8 @@ class BuyData extends Component
         $lineNetwork = Network::forMsisdn($msisdn);
 
         if (! $lineNetwork || $lineNetwork->id !== $product->network_id) {
-            $this->error = 'That bundle is for ' . $product->network->name
-                . ' but the number is not on ' . $product->network->name . '.';
+            $this->error = 'That bundle is for '.$product->network->name
+                .' but the number is not on '.$product->network->name.'.';
 
             return null;
         }
@@ -170,7 +179,7 @@ class BuyData extends Component
 
         try {
             $order = $orders->place($customer, $product, $msisdn, OrderChannel::Portal);
-        } catch (\App\Exceptions\OrdersClosedException $e) {
+        } catch (OrdersClosedException $e) {
             $this->error = $e->getMessage();
 
             return null;

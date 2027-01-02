@@ -28,7 +28,7 @@ class SimulateUssd extends Command
         $msisdn = (string) $this->argument('msisdn');
         $code = (string) $settings->get('business.ussd', '*415*13*1226#');
         $brand = (string) $settings->get('business.name', 'Datari');
-        $sessionId = 'SIM-' . Str::upper(Str::random(6));
+        $sessionId = 'SIM-'.Str::upper(Str::random(6));
 
         $this->info("Dialling {$code} from {$msisdn} (Session {$sessionId})...");
         $this->newLine();
@@ -62,7 +62,7 @@ class SimulateUssd extends Command
 
         $this->line('┌────────────────────────────────────────┐');
         foreach (explode("\n", $message) as $line) {
-            $this->line('│ ' . $line);
+            $this->line('│ '.$line);
         }
         $this->line('└────────────────────────────────────────┘');
         $this->line("Status: {$tag}  |  Length: {$len}/160 chars");

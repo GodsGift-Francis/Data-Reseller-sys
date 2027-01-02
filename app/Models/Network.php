@@ -4,12 +4,27 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * @property int $id
+ * @property string $code
+ * @property string $name
+ * @property string $brand_color
+ * @property string|null $logo_path
+ * @property array<int, string>|null $msisdn_prefixes
+ * @property bool $is_active
+ * @property int $sort_order
+ * @property-read int|null $min_selling_price_pesewas
+ * @property-read Collection<int, Product> $products
+ *
+ * @method static Builder<Network> active()
+ */
 class Network extends Model
 {
     use HasFactory;
@@ -33,6 +48,7 @@ class Network extends Model
         ];
     }
 
+    /** @return HasMany<Product, $this> */
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);

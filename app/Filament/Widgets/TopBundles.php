@@ -8,7 +8,6 @@ use App\Models\Product;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
 
 class TopBundles extends TableWidget
 {
@@ -24,10 +23,10 @@ class TopBundles extends TableWidget
             ->query(
                 Product::query()
                     ->with('network')
-                    ->withCount(['orders' => fn (Builder $q) => $q
+                    ->withCount(['orders' => fn ($q) => $q
                         ->revenueBearing()
                         ->where('orders.created_at', '>=', now()->subDays(30))])
-                    ->withSum(['orders as revenue' => fn (Builder $q) => $q
+                    ->withSum(['orders as revenue' => fn ($q) => $q
                         ->revenueBearing()
                         ->where('orders.created_at', '>=', now()->subDays(30))], 'selling_price_pesewas')
                     ->orderByDesc('orders_count')
@@ -40,7 +39,7 @@ class TopBundles extends TableWidget
                 TextColumn::make('orders_count')->label('Sold'),
                 TextColumn::make('revenue')
                     ->label('Revenue')
-                    ->formatStateUsing(fn ($state): string => 'GHS ' . number_format(((int) $state) / 100, 2)),
+                    ->formatStateUsing(fn ($state): string => 'GHS '.number_format(((int) $state) / 100, 2)),
             ]);
     }
 }

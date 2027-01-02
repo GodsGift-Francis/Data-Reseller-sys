@@ -18,6 +18,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
+/** @property Schema $form */
 class BusinessAssistant extends Page implements HasForms
 {
     use InteractsWithForms;

@@ -45,13 +45,12 @@ class HttpDataProvider implements DataProvider
         private readonly SettingsService $settings,
         private readonly MsisdnService $msisdns,
         private readonly string $prefix = 'delivery',
-    ) {
-    }
+    ) {}
 
     /** Read a setting under this provider's prefix. */
     private function conf(string $key, mixed $default = null): mixed
     {
-        return $this->settings->get($this->prefix . '.' . $key, $default);
+        return $this->settings->get($this->prefix.'.'.$key, $default);
     }
 
     /**
@@ -77,7 +76,7 @@ class HttpDataProvider implements DataProvider
         ], fn ($v) => $v !== null && $v !== '');
 
         $headers = match ($this->conf('auth_type', 'bearer')) {
-            'bearer' => ['Authorization' => 'Bearer ' . $this->maskFor('preview')],
+            'bearer' => ['Authorization' => 'Bearer '.$this->maskFor('preview')],
             'api_key' => [(string) $this->conf('auth_header', 'X-API-Key') => $this->maskFor('preview')],
             default => [],
         };
@@ -94,7 +93,7 @@ class HttpDataProvider implements DataProvider
         $endpoint = (string) $this->conf('endpoint', '');
 
         if ($endpoint === '') {
-            throw new DeliveryException('No delivery endpoint configured for ' . $this->prefix . '.', permanent: true);
+            throw new DeliveryException('No delivery endpoint configured for '.$this->prefix.'.', permanent: true);
         }
 
         if (blank($order->product->provider_code)) {
@@ -132,11 +131,11 @@ class HttpDataProvider implements DataProvider
            refusal wastes time and, if it is a duplicate-send guard, risks a double
            load. 5xx and timeouts are transient and worth a retry. */
         if ($response->clientError()) {
-            throw new DeliveryException('Provider rejected the order: ' . $response->body(), permanent: true);
+            throw new DeliveryException('Provider rejected the order: '.$response->body(), permanent: true);
         }
 
         if ($response->failed()) {
-            throw new DeliveryException('Provider unavailable: HTTP ' . $response->status());
+            throw new DeliveryException('Provider unavailable: HTTP '.$response->status());
         }
 
         $actual = Arr::get($body, (string) $this->conf('success_path', 'status'));
@@ -147,7 +146,7 @@ class HttpDataProvider implements DataProvider
             : strcasecmp((string) $actual, $successValue) === 0;
 
         if (! $succeeded) {
-            return ['success' => false, 'reference' => null, 'message' => 'Provider returned: ' . json_encode($body)];
+            return ['success' => false, 'reference' => null, 'message' => 'Provider returned: '.json_encode($body)];
         }
 
         return [
@@ -166,7 +165,7 @@ class HttpDataProvider implements DataProvider
     {
         $token = (string) $this->conf('auth_token');
 
-        return $token === '' ? '(not set)' : str_repeat('*', 8) . substr($token, -4);
+        return $token === '' ? '(not set)' : str_repeat('*', 8).substr($token, -4);
     }
 
     /**

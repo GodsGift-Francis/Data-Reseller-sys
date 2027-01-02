@@ -6,11 +6,27 @@ namespace App\Models;
 
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int|null $user_id
+ * @property string $msisdn
+ * @property string|null $name
+ * @property string|null $email
+ * @property bool $whatsapp_opt_in
+ * @property int $orders_count
+ * @property int $lifetime_value_pesewas
+ * @property Carbon|null $last_ordered_at
+ * @property-read Money $lifetime_value
+ * @property-read User|null $user
+ * @property-read Collection<int, Order> $orders
+ */
 class Customer extends Model
 {
     use HasFactory;
@@ -28,11 +44,13 @@ class Customer extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

@@ -32,8 +32,8 @@ class CheckProviderBalance extends Command
             return self::SUCCESS;
         }
 
-        $formatted = 'GHS ' . number_format($balance / 100, 2);
-        $this->line('Upstream float: ' . $formatted);
+        $formatted = 'GHS '.number_format($balance / 100, 2);
+        $this->line('Upstream float: '.$formatted);
 
         if ($balance >= $balances->thresholdPesewas()) {
             $this->info('Above threshold. Nothing to do.');

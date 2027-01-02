@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('wa_id', 20)->unique();       // the sender's WhatsApp number
             $table->foreignId('customer_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('state', 30)->default('idle');// idle, awaiting_number, awaiting_bundle, awaiting_payment
+            $table->string('state', 30)->default('idle'); // idle, awaiting_number, awaiting_bundle, awaiting_payment
             $table->json('context')->nullable();         // in-flight selection
             $table->timestamp('last_message_at')->nullable();
             $table->timestamps();

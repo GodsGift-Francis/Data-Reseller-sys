@@ -18,9 +18,7 @@ use Illuminate\Support\Facades\Log;
  */
 class WhatsAppService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     public function sendText(string $to, string $body): ?Response
     {
