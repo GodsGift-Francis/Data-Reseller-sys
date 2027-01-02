@@ -16,4 +16,9 @@ jobs:
           extensions: pdo_sqlite, sqlite3, intl, bcmath, zip
           coverage: none
       - run: composer install --prefer-dist --no-interaction --no-progress
-      - run: php artisan test --filter=PortalPurchaseFlowTest
+      - name: Run checkout and supplier simulations
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          php artisan test --filter=PortalPurchaseFlowTest
+          php artisan test --filter=DataSiteBuilderProviderTest
