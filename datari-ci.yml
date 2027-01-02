@@ -1,0 +1,56 @@
+# Carlos: paste this file's contents into .github/workflows/ci.yml on GitHub
+# (web UI edit). Muse's GitHub App has no workflows permission, so it cannot
+# push workflow files itself. Since B1 (2027-01-02) the repo root is the
+# deployable Laravel app, so CI is now the plain clone -> install -> verify
+# path; the old bootstrap-then-verify workflow is obsolete.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, curl, zip, bcmath, intl, gd, pcntl, posix, pdo_sqlite, sqlite3
+          tools: composer
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Verify gate (Pint, PHPStan, migrate + seed, tests)
+        run: bash verify.sh

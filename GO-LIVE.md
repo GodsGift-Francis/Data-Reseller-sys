@@ -7,11 +7,15 @@ Every tool referenced here now exists in the codebase.
 
 ## Sprint 0 — Make it run
 
-    ./verify.sh
+    git clone <your-repo> datari && cd datari
+    composer install && npm ci && npm run build
+    cp .env.example .env && php artisan key:generate
+    touch database/database.sqlite && php artisan migrate --seed
+    bash verify.sh
 
-Pint, PHPStan, a fresh migration, and the full test suite in one command. It must be
-green before anything else. The code was written without a runtime, so this is where
-the first real problems surface.
+Pint, PHPStan, a fresh migration, and the full test suite in one gate. It must
+be green before anything else. (The repo root is the app since B1;
+`bootstrap.sh` is retired.)
 
 ## Sprint 1 — Prove delivery, no money involved
 

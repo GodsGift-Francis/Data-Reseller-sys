@@ -52,7 +52,7 @@ each in **GO-LIVE.md**. The tooling those sprints need is built in:
 
 | Tool | Sprint | What it does |
 | --- | --- | --- |
-| `./verify.sh` | 0 | Pint, PHPStan, fresh migrate, tests, in one gate |
+| `bash verify.sh` | 0 | Pint, PHPStan, fresh migrate, tests, in one gate |
 | `php artisan delivery:test {sku} {number} --dry/--live` | 1, 4 | Fire the provider directly, no payment, to validate the upstream |
 | `php artisan paystack:simulate {ref}` | 2 | Signed test webhook to the local endpoint, no tunnel needed |
 | Mock outcome setting | 4 | Rehearse permanent/transient/soft failures and async processing/timeout; watch auto-refund fire |
@@ -91,11 +91,28 @@ boundary is the Filament create/edit page.
 
 ## Setup
 
-    ./bootstrap.sh                 # creates the Laravel 12 skeleton and installs this code
-    cd datari
+The repo root is the deployable Laravel app (since B1, 2027-01-02;
+`bootstrap.sh` is retired). Local, no services needed (SQLite):
+
+    git clone <your-repo> datari && cd datari
+    composer install
+    npm ci && npm run build
+    cp .env.example .env
+    php artisan key:generate
+    touch database/database.sqlite
     php artisan migrate --seed
+    php artisan serve
 
 Admin panel: `/admin`. Credentials come from `OWNER_EMAIL` / `OWNER_PASSWORD` in `.env`.
+
+Docker (production shape, Postgres + Redis + Horizon):
+
+    cp .env.production.example .env   # fill DB_PASSWORD, DEPLOY_SECRET, APP_KEY, ...
+    docker compose up -d --build
+    docker compose exec app php artisan migrate --seed
+
+Web is published on `127.0.0.1:8080` only; see **DEPLOY.md** for Caddy/TLS,
+backups, and the deploy flow.
 
 ## Price list
 
@@ -117,11 +134,10 @@ Both live in the `settings` table (seeded), not hardcoded in blades.
 
 ## Verify before trusting
 
-Sprint 0 was run on 2027-01-02 (PHP 8.3, Laravel 12): bootstrap, migrate + seed
-on SQLite, Pint, PHPStan (Larastan level 5) and the full test suite
-(54 tests, 124 assertions) are all green. Re-run the gate any time with:
+    bash verify.sh
 
-    ./verify.sh
-
-That proves the code runs. It does not prove delivery: the driver still
-defaults to **mock** until the Sprint 1 steps above are done.
+Pint, PHPStan (Larastan level 5), fresh migrate + seed on a scratch SQLite
+database, and the full test suite (92 tests) in one gate. It must be green
+before anything downstream is real. That proves the code runs; it does not
+prove delivery — the driver still defaults to **mock** until the Sprint 1
+steps above are done.

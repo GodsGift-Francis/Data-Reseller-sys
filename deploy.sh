@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Datari deploy. Run from the GENERATED app directory on the server
-# (/opt/datari-app), not from the source repo. See DEPLOY.md.
+# Datari deploy. Run from the repo root on the server (/opt/datari) — since
+# B1 (2027-01-02) the repo IS the deployable Laravel app. See DEPLOY.md.
 #
-#   SRC_DIR=/opt/datari-src ./deploy.sh   # pull + sync source, then deploy
-#   ./deploy.sh                           # redeploy the app dir as-is
+#   bash deploy.sh            # git pull, then deploy
+#   SKIP_PULL=1 bash deploy.sh
 #
 # Order matters: build the new image while the old one still serves, then
 # maintenance mode, migrate with the new image, recreate app/worker/web
@@ -12,18 +12,11 @@
 # old bytecode otherwise stays hot), rebuild caches, come back up, and fail
 # loudly if /health is not green.
 #
-# Note: source sync overlays files exactly like bootstrap.sh does (no
-# --delete: the generated app holds skeleton config/migrations the source
-# repo does not). A change that adds a Composer/npm package is NOT picked up
-# by sync — re-run bootstrap.sh into a fresh dir and move .env/storage over,
-# or require the package in the generated app by hand.
-#
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "${APP_DIR}"
 
-SRC_DIR="${SRC_DIR:-}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/health}"
 
 fail() { echo "==> DEPLOY ABORTED: $*" >&2; exit 1; }
@@ -69,33 +62,10 @@ if [ "${APP_ENV_VALUE}" = "production" ]; then
     [ -n "$(env_value DB_PASSWORD)" ] || fail "DB_PASSWORD is empty"
 fi
 
-if [ -n "${SRC_DIR}" ]; then
-    [ -f "${SRC_DIR}/bootstrap.sh" ] && [ -d "${SRC_DIR}/app" ] \
-        || fail "SRC_DIR=${SRC_DIR} does not look like the Datari source repo"
-    command -v rsync >/dev/null || fail "rsync is required for SRC_DIR sync"
-
-    if [ "${SKIP_PULL:-0}" != "1" ] && git -C "${SRC_DIR}" rev-parse --git-dir >/dev/null 2>&1; then
-        echo "==> Pulling source"
-        git -C "${SRC_DIR}" pull --ff-only
-    fi
-
-    echo "==> Syncing source ${SRC_DIR} -> ${APP_DIR} (overlay, .env/storage untouched)"
-    for dir in app config database resources routes tests docker; do
-        rsync -a "${SRC_DIR}/${dir}/" "${APP_DIR}/${dir}/"
-    done
-    rsync -a --exclude build --exclude storage --exclude hot \
-        "${SRC_DIR}/public/" "${APP_DIR}/public/"
-    for file in docker-compose.yml .dockerignore .env.example \
-                .env.production.example verify.sh phpstan.neon \
-                README.md DEPLOY.md CHANGELOG.md GO-LIVE.md; do
-        [ -f "${SRC_DIR}/${file}" ] && cp "${SRC_DIR}/${file}" "${APP_DIR}/${file}"
-    done
-    cp "${SRC_DIR}/stubs/bootstrap-app.php" "${APP_DIR}/bootstrap/app.php"
-    # Replace ourselves via a new inode so bash keeps reading the old file.
-    cp "${SRC_DIR}/deploy.sh" "${APP_DIR}/.deploy.sh.new"
-    chmod +x "${APP_DIR}/.deploy.sh.new"
-    mv "${APP_DIR}/.deploy.sh.new" "${APP_DIR}/deploy.sh"
-    chmod +x verify.sh docker/scripts/backup.sh docker/scripts/restore-drill.sh
+if [ "${SKIP_PULL:-0}" != "1" ]; then
+    git rev-parse --git-dir >/dev/null 2>&1 || fail "not a git checkout; set SKIP_PULL=1 to deploy as-is"
+    echo "==> Pulling"
+    git pull --ff-only
 fi
 
 echo "==> Building images (old containers keep serving)"

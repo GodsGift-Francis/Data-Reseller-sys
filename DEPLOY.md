@@ -5,18 +5,12 @@ until you are doing thousands of orders a day.
 
 ## The shape of the thing (read this first)
 
-The Git repo is **source only**: it has no `composer.json`/`artisan` at root.
-`bootstrap.sh` generates the Laravel 12 skeleton into a target directory and
-overlays the Datari source, producing the deployable app. So a server holds two
-directories:
-
-    /opt/datari-src    git clone of this repo (source of truth)
-    /opt/datari-app    generated app: Docker build context, .env, storage/
-
-Docker, `deploy.sh`, backups and cron all run from `/opt/datari-app`.
-`deploy.sh` syncs new source from `/opt/datari-src` on each deploy. Never
-re-run `bootstrap.sh` over a live app directory — it deletes the target,
-including `.env` and `storage/`.
+Since B1 (2027-01-02) the **repo root is the deployable Laravel app**:
+`composer.json`, `artisan`, `bootstrap/`, `config/`, `public/` are all
+committed. Clone it, fill `.env`, `docker compose up`. `bootstrap.sh` is a
+retired stub; there is no generated-app step anymore. Built assets
+(`public/build`, Filament assets) are not committed — the Docker build and
+CI build them.
 
 ## Before you touch a server
 
@@ -36,12 +30,10 @@ Deployment is not the risky part. These are:
 
     sudo apt update && sudo apt upgrade -y
     sudo apt install -y docker.io docker-compose-v2 git ufw fail2ban \
-        curl rsync age php8.3-cli php8.3-mbstring php8.3-xml php8.3-curl \
-        php8.3-zip php8.3-sqlite3 composer nodejs npm
+        curl rsync age
 
-(PHP/Composer/Node on the host are only for `bootstrap.sh`; the app itself runs
-in Docker. Alternatively bootstrap on your workstation and rsync the generated
-app to the server.)
+(No PHP/Composer/Node needed on the host: the app and its asset build run
+in Docker.)
 
     sudo ufw default deny incoming
     sudo ufw allow OpenSSH
@@ -58,17 +50,15 @@ public entry; `http://server-ip:8080` must not answer.
 
 ## 2. Application
 
-    git clone <your-repo> /opt/datari-src
-    cd /opt/datari-src
-    bash ./bootstrap.sh /opt/datari-app
-    cd /opt/datari-app
+    git clone <your-repo> /opt/datari
+    cd /opt/datari
     cp .env.production.example .env
     chmod 600 .env
 
 Fill in `.env`. The ones that bite if skipped:
 
     APP_URL=https://yourdomain
-    APP_KEY=            # keep the one bootstrap generated; back it up encrypted, off-box
+    APP_KEY=base64:...  # echo "base64:$(openssl rand -base64 32)"
     OWNER_PASSWORD=     # seeder refuses empty/placeholder in production
     DB_PASSWORD=        # openssl rand -hex 24; compose has no default
     DEPLOY_SECRET=      # openssl rand -hex 24; deploy.sh refuses placeholders
@@ -77,9 +67,11 @@ Fill in `.env`. The ones that bite if skipped:
 
 `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` and `TRUSTED_PROXIES` (loopback
 + private ranges, covering Caddy -> nginx -> php-fpm) are already set in the
-production example. Do not generate APP_KEY inside the container: `.env` is not
-mounted there (secrets arrive via `env_file`), so a container-generated key
-would vanish on the next recreate and orphan every encrypted Setting.
+production example. APP_KEY encrypts the Settings secrets in the database:
+back it up encrypted, off-box, and never regenerate it on a live install or
+every stored provider credential becomes unreadable. Do not generate it inside
+the container either: `.env` is not mounted there (secrets arrive via
+`env_file`), so a container-generated key would vanish on the next recreate.
 
 Then:
 
@@ -119,7 +111,7 @@ instead of bucketing every customer under one address.
     crontab -e
 
     # Nightly backup at 02:00 Accra time
-    0 2 * * * cd /opt/datari-app && ./docker/scripts/backup.sh >> /var/log/datari-backup.log 2>&1
+    0 2 * * * cd /opt/datari && bash docker/scripts/backup.sh >> /var/log/datari-backup.log 2>&1
 
 The backup takes a Postgres dump, a `storage/app` archive, and `.env`
 (APP_KEY) — encrypted with your age/GPG recipient when configured, copied
@@ -147,30 +139,26 @@ Horizon dashboard: `https://yourdomain/horizon`. Owner login only, 2FA on.
 
 ## 6. Deploying a change
 
-    cd /opt/datari-app
-    SRC_DIR=/opt/datari-src ./deploy.sh
+    cd /opt/datari
+    bash deploy.sh
 
-It pulls and syncs source (overlay, like bootstrap; `.env`/`storage/` untouched),
-builds the new image while the old one serves, takes the site down behind the
-`DEPLOY_SECRET` bypass, migrates with the new image, recreates app/worker/web
-(the restart is what clears php-fpm opcache), rebuilds caches, brings the site
-back up, and fails loudly if `http://127.0.0.1:8080/health` is not green.
-Do not walk away from a red deploy. A failed deploy lifts maintenance mode but
-may leave a half-deployed tree — the health check is the verdict.
-
-Caveat: sync does not add Composer/npm packages. A change that adds a package
-needs a fresh `bootstrap.sh` into a new directory (move `.env` + `storage/`
-over) or a manual `composer require` in the generated app.
+It pulls, builds the new image while the old one serves, takes the site down
+behind the `DEPLOY_SECRET` bypass, migrates with the new image, recreates
+app/worker/web (the restart is what clears php-fpm opcache), rebuilds caches,
+brings the site back up, and fails loudly if `http://127.0.0.1:8080/health`
+is not green. Do not walk away from a red deploy. A failed deploy lifts
+maintenance mode but may leave a half-deployed tree — the health check is
+the verdict.
 
 ## Restore drill
 
 Do this once before live money, then monthly. It restores into a **scratch**
 database and drops it after; the live database is never the target.
 
-    cd /opt/datari-app
+    cd /opt/datari
     # encrypted backup: bring the age identity for the drill, remove it after
     BACKUP_AGE_IDENTITY=/path/to/age-key.txt \
-      ./docker/scripts/restore-drill.sh /var/backups/datari/daily/datari_YYYY-MM-DD_HHMM.sql.gz.age
+      bash docker/scripts/restore-drill.sh /var/backups/datari/daily/datari_YYYY-MM-DD_HHMM.sql.gz.age
 
 It decrypts, checks gzip integrity, restores with `ON_ERROR_STOP`, prints row
 counts for migrations/orders/customers/products/users, and drops the scratch

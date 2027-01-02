@@ -6,8 +6,7 @@
 #   web     nginx serving the exact public/ from the app stage, so a host
 #           checkout can never shadow the built assets with an empty public/
 #
-# Build context is the GENERATED app (bootstrap.sh output), which is the only
-# place composer.json/package.json exist. See DEPLOY.md.
+# Build context is the repo root, which is the deployable app (B1).
 
 FROM node:22-alpine AS assets
 WORKDIR /app

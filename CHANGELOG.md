@@ -1,5 +1,37 @@
 # Changelog
 
+## B1: repo is the deployable app (2027-01-02)
+
+Owner decision: commit the full Laravel skeleton. The generated app that
+`bootstrap.sh` used to produce (Laravel 12, Filament v4, Spatie Permission,
+Horizon, Livewire, Pest, Larastan, Pint — same versions bootstrap installed)
+now lives at the repo root: `composer.json`/`composer.lock`, `artisan`,
+`bootstrap/`, full `config/`, `public/`, `package.json`/`package-lock.json`,
+`vite.config.js`, `phpunit.xml`, skeleton migrations/factories, and the
+Spatie permission migration (renamed to a fixed
+`2026_01_01_000017_create_permission_tables.php`). All Datari code, tests and
+docs preserved; `stubs/bootstrap-app.php` became the real `bootstrap/app.php`
+(trusted proxies included) and `stubs/` is gone.
+
+- `bootstrap.sh` is a retired stub that points at README/DEPLOY.
+- Clone -> `composer install` -> `npm ci && npm run build` ->
+  `cp .env.example .env` -> `key:generate` -> migrate/seed (SQLite) -> serve
+  is the local path; clone -> `.env.production.example` ->
+  `docker compose up -d --build` is production. `.env.example` therefore
+  defaults to SQLite + database cache/queue/session locally.
+- `deploy.sh` is now git-pull + Docker rebuild in the repo root (no source
+  sync); DEPLOY.md/README/GO-LIVE rewritten to match.
+- `.gitignore` merged (skeleton + Datari): `vendor`, `node_modules`, `.env`,
+  `public/build`, Filament published assets, storage artifacts, sqlite files.
+  Built assets are built in Docker/CI, never committed. No secrets committed
+  (key-pattern grep clean except dummy `sk_test_secret` in tests).
+- `datari-ci.yml` at repo root holds the new, simpler CI workflow for the
+  owner to paste into `.github/workflows/ci.yml` (Muse's GitHub App cannot
+  push workflow files): checkout -> PHP 8.3 + Node 22 -> composer/npm install
+  + build -> `bash verify.sh`.
+- Verified from a fresh clone of the branch: install, build, env, key,
+  migrate + seed, verify gate green (92 tests).
+
 ## Deploy blockers B2–B6 + gaps (2027-01-02)
 
 Within the current bootstrap shape (repo = source, generated app = deploy
