@@ -30,8 +30,8 @@
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 @forelse ($this->products as $product)
                     <button type="button" wire:key="bundle-{{ $product->id }}" wire:click="selectProduct({{ $product->id }})" aria-pressed="{{ $productId === $product->id ? 'true' : 'false' }}"
-                        @class(['rounded-xl border p-4 text-left transition focus-visible:outline-2 focus-visible:outline-emerald-600', 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600' => $productId === $product->id, 'border-slate-200 hover:border-emerald-500 hover:bg-slate-50' => $productId !== $product->id])>
-                        <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $product->network->name }}</span>
+                        @class(['datari-bundle-card focus-visible:outline-2 focus-visible:outline-emerald-600', 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600' => $productId === $product->id, 'border-slate-200 hover:border-emerald-500 hover:bg-slate-50' => $productId !== $product->id])>
+                        <x-carrier-badge :code="$product->network->code" :name="$product->network->name" size="xs" />
                         <span class="mt-2 block text-2xl font-semibold tracking-tight">{{ $product->volume_label }}</span>
                         <span class="mt-1 block text-sm text-slate-500">{{ $product->validity_label }}</span>
                         <span class="mt-4 block font-semibold text-emerald-800">GHS {{ number_format($product->selling_price_pesewas / 100, 2) }}</span>

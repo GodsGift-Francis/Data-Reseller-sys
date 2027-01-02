@@ -9,11 +9,11 @@
             default => ['Waiting for payment confirmation.', 'If you have already paid, refresh this page shortly. Do not pay again while confirmation is pending.'],
         };
     @endphp
-    <section class="receipt">
+    <section class="mx-auto max-w-xl space-y-5 py-4">
         <p class="eyebrow">Your Datari order</p>
         <h1>{{ $heading }}</h1>
         <p class="text-sm leading-relaxed text-slate-600" role="status">{{ $description }}</p>
-        <div class="receipt-card">
+        <div class="datari-card p-5 sm:p-6">
             <h2 class="text-lg font-semibold">Order progress</h2>
             <ol class="my-4 space-y-3 text-sm" aria-label="Order progress">
                 @foreach ([
@@ -35,10 +35,10 @@
             </dl>
             <p class="mt-5 text-xs text-slate-500">Keep this reference and order link. Your number is partially hidden for privacy.</p>
         </div>
-        <div class="receipt-actions">
-            <a class="button-primary" href="{{ route('portal.status', $order->reference) }}">Refresh status ↻</a>
-            <a class="nav-contact" href="{{ route('portal.home') }}#help">Get order help ↗</a>
-            <a class="nav-contact" href="{{ route('portal.home') }}#bundles">Browse bundles</a>
+        <div class="flex flex-wrap gap-3">
+            <a class="datari-btn-primary px-4 py-3 text-sm" href="{{ route('portal.status', $order->reference) }}">Refresh status ↻</a>
+            <a class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50" href="{{ route('portal.home') }}#help">Get order help ↗</a>
+            <a class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50" href="{{ route('portal.home') }}#bundles">Browse bundles</a>
         </div>
     </section>
 </x-layout>
