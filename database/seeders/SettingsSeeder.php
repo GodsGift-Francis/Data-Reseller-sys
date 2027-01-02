@@ -29,6 +29,7 @@ class SettingsSeeder extends Seeder
             ['group' => 'alerts', 'key' => 'alerts.phone', 'value' => null],
             ['group' => 'refunds', 'key' => 'refunds.retry_alert_after_attempts', 'value' => 5],
             ['group' => 'refunds', 'key' => 'refunds.delay_sms_after_attempts', 'value' => 3],
+            ['group' => 'refunds', 'key' => 'refunds.pending_alert_hours', 'value' => 72],
             ['group' => 'ussd', 'key' => 'ussd.enabled', 'value' => true],
             ['group' => 'ussd', 'key' => 'ussd.gateway', 'value' => 'auto'],
             ['group' => 'ussd', 'key' => 'ussd.payment_mode', 'value' => 'sms_link'],

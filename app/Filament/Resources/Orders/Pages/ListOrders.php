@@ -24,11 +24,13 @@ class ListOrders extends ListRecords
                     OrderStatus::Failed->value,
                     OrderStatus::Paid->value,
                     OrderStatus::Processing->value,
+                    OrderStatus::RefundPending->value,
                 ]))
                 ->badge(fn () => OrderResource::getModel()::whereIn('status', [
                     OrderStatus::Failed->value,
                     OrderStatus::Paid->value,
                     OrderStatus::Processing->value,
+                    OrderStatus::RefundPending->value,
                 ])->count())
                 ->badgeColor('warning'),
 

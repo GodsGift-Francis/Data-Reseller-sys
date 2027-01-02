@@ -12,12 +12,14 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * F1 sweep: every paid order whose delivery failed and whose refund has not
- * landed gets retried, with backoff between attempts. Scheduled every five
- * minutes; safe to run by hand any time (idempotent).
+ * landed gets retried, with backoff between attempts. It first polls
+ * Paystack for refunds still pending at the processor (webhook fallback —
+ * a refund that later fails re-enters this sweep instead of stranding the
+ * customer). Scheduled every five minutes; safe to run by hand (idempotent).
  *
- * Exit code is non-zero while any refund is still outstanding after this run,
- * so a cron wrapper can page the owner instead of the failure living only in
- * a log line.
+ * Exit code is non-zero while a retryable refund is still outstanding, or a
+ * pending refund is stale (refunds.pending_alert_hours, default 72), so a
+ * cron wrapper can page the owner instead of the failure living in a log.
  */
 class RetryRefunds extends Command
 {
@@ -27,6 +29,12 @@ class RetryRefunds extends Command
 
     public function handle(RefundService $refunds): int
     {
+        $polled = $refunds->pollPendingRefunds();
+
+        if ($polled > 0) {
+            $this->line("Polled Paystack for {$polled} pending refund(s).");
+        }
+
         $outstanding = RefundService::retryableQuery()
             ->with(['customer', 'product'])
             ->orderBy('paid_at')
@@ -34,6 +42,19 @@ class RetryRefunds extends Command
             ->get();
 
         if ($outstanding->isEmpty()) {
+            $pending = RefundService::pendingQuery()->count();
+            $stale = $refunds->stalePendingCount();
+
+            if ($pending > 0) {
+                $this->line("Refunds pending at Paystack: {$pending} (stale: {$stale}).");
+            }
+
+            if ($stale > 0) {
+                Log::critical('Paystack refunds pending beyond alert threshold', ['stale' => $stale]);
+
+                return self::FAILURE;
+            }
+
             $this->info('No outstanding refunds.');
 
             return self::SUCCESS;
@@ -47,9 +68,11 @@ class RetryRefunds extends Command
 
         $remaining = RefundService::retryableQuery()->count();
 
-        $this->line("Outstanding refunds: {$outstanding->count()} (due this run: {$due->count()}, remaining: {$remaining})");
+        $pending = RefundService::pendingQuery()->count();
+        $stale = $refunds->stalePendingCount();
+        $this->line("Outstanding refunds: {$outstanding->count()} (due this run: {$due->count()}, remaining: {$remaining}, pending at Paystack: {$pending}, stale pending: {$stale})");
 
-        if ($remaining > 0) {
+        if ($remaining > 0 || $stale > 0) {
             Log::critical('Refunds still outstanding after retry sweep', [
                 'remaining' => $remaining,
                 'references' => RefundService::retryableQuery()->pluck('reference')->all(),

@@ -245,7 +245,7 @@ it('accepts into processing, queues the poller, then poll confirms delivered onc
 });
 
 it('refunds when confirmation never arrives before the poll timeout', function () {
-    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 777]], 200)]);
+    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 777, 'status' => 'processed']], 200)]);
     app(SettingsService::class)->set('delivery.mock_outcome', 'processing_forever', 'delivery');
     app(SettingsService::class)->set('delivery.poll_timeout_minutes', 90, 'delivery');
 
@@ -369,7 +369,7 @@ it('rejects unsigned and badly signed delivery webhooks without resolving', func
 });
 
 it('refunds once on a signed failure webhook, duplicates included', function () {
-    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 888]], 200)]);
+    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 888, 'status' => 'processed']], 200)]);
     app(SettingsService::class)->set('delivery.webhook_secret', 'whsec_test', 'delivery');
     app(SettingsService::class)->set('delivery.webhook_status_path', 'data.status', 'delivery');
 

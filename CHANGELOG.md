@@ -1,5 +1,35 @@
 # Changelog
 
+## Sprint 2 Paystack test-drill fixes — async refund status (2027-01-02)
+
+Real Paystack test-mode drills (MoMo charge, signed webhook, unfaked refund)
+proved the payment path and exposed that a refund Paystack *accepts* is only
+`pending` at the processor. Marking the order refunded on accept would strand
+the customer if the refund later failed.
+
+- **Refund status tracking:** new `refund_pending` order status; provider
+  refund id, our refund reference (`DTR-RFD-{order}-{attempt}`), status,
+  requested/checked timestamps and failure reason stored on the order
+  (migration 000016). Only `processed` marks the order refunded
+  (`refunded_at`, lifetime-value decrement, customer SMS); accept sends a
+  "refund started" SMS and already removes the order from revenue.
+- **Resolution:** signed Paystack `refund.pending` / `refund.processing` /
+  `refund.processed` / `refund.failed` webhooks (amount + currency checked),
+  plus polling fallback — `refunds:retry` polls pending refunds via
+  `GET /refund/{id}` before retrying. Conditional transitions make
+  webhook/poll/duplicate races resolve exactly once.
+- **Failure path:** `refund.failed` (or `needs-attention`) flips the order
+  back to failed, alerts the owner (SMS + CRITICAL log), and requeues the
+  F1 retry sweep with backoff.
+- **Visibility:** Refund section + Needs-attention tab in admin,
+  `refund_pending_orders` / `stale_refund_pending_orders` in `/health`
+  (degraded past `refunds.pending_alert_hours`, default 72), pending/stale
+  refunds listed by `reconcile` (stale fails the run).
+- **MoMo fixes:** AirtelTigo provider code is Paystack's `atl` (was `tgo`);
+  mtn/vod/atl covered by tests. Immediately-successful charges no longer say
+  "Check your phone to approve…". `initialise()` / `verify()` get the same
+  explicit 15s HTTP timeout as refund/reconcile.
+
 ## Sprint 1 code prep — async delivery (2027-01-02)
 
 Provider-agnostic async delivery, so a real upstream can be wired in Settings

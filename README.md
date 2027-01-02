@@ -37,7 +37,7 @@ security decisions, and the ten upgrades worth doing next, in order.
 
 | Delivery: configurable HTTP reseller provider, async accept→poll/webhook confirmation, auto-refund on permanent failure/timeout | built |
 | Failover safety: never after accept, empty-float (402) fails over, bad orders never shopped around | built, test-enforced |
-| Refunds: automatic, idempotent, SMS-notified, removed from revenue | built |
+| Refunds: automatic, idempotent, SMS-notified, removed from revenue; async `refund_pending` resolved by `refund.*` webhooks + polling, failure requeues retry | built |
 | USSD: `*415*13*1226#` served by the same state machine as WhatsApp | built |
 | SMS confirmations (Arkesel) | built |
 | Horizon, with delivery on its own queue | built |

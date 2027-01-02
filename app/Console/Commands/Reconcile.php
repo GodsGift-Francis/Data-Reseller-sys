@@ -77,11 +77,35 @@ class Reconcile extends Command
                 && ! isset($charges[$o->reference]))
             ->keys();
 
+        /* Refunds accepted by Paystack but not yet processed: visible here
+           so a stuck reversal is found by reconcile, not by the customer.
+           Stale ones (past refunds.pending_alert_hours) fail the run. */
+        $refundPending = Order::where('status', OrderStatus::RefundPending->value)
+            ->orderBy('refund_requested_at')
+            ->get();
+        $alertHours = max(1, (int) $settings->get('refunds.pending_alert_hours', 72));
+        $staleRefundPending = $refundPending
+            ->filter(fn (Order $o): bool => $o->refund_requested_at !== null
+                && $o->refund_requested_at->lt(now()->subHours($alertHours)));
+
         $this->newLine();
         $this->line('Paystack successful charges: '.count($charges));
         $this->line('Our orders that day:         '.$ourOrders->count());
+        $this->line('Refunds pending at Paystack: '.$refundPending->count().' (stale: '.$staleRefundPending->count().')');
 
-        if ($moneyWithoutFulfilment === [] && $fulfilmentWithoutMoney->isEmpty()) {
+        foreach ($refundPending as $pending) {
+            $this->line('  REFUND PENDING '.$pending->reference.'  GHS '
+                .number_format($pending->selling_price_pesewas / 100, 2)
+                .'  since '.($pending->refund_requested_at?->toDateTimeString() ?? 'unknown'));
+        }
+
+        if ($staleRefundPending->isNotEmpty()) {
+            Log::critical('Reconcile found stale pending refunds', [
+                'references' => $staleRefundPending->pluck('reference')->all(),
+            ]);
+        }
+
+        if ($moneyWithoutFulfilment === [] && $fulfilmentWithoutMoney->isEmpty() && $staleRefundPending->isEmpty()) {
             $this->info('Clean. Every charge has a fulfilled order and every fulfilled order has a charge.');
 
             return self::SUCCESS;
