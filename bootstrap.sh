@@ -72,11 +72,15 @@ cp -R "${SRC}/tests/." tests/
 rm -f tests/Feature/ExampleTest.php tests/Unit/ExampleTest.php
 cp -R "${SRC}/.github" .
 cp "${SRC}/docker-compose.yml" .
+cp "${SRC}/.dockerignore" .
 cp "${SRC}/.env.example" .
+cp "${SRC}/.env.production.example" .
 cp "${SRC}/README.md" .
+cp "${SRC}/DEPLOY.md" .
+cp "${SRC}/deploy.sh" .
 cp "${SRC}/verify.sh" .
 cp "${SRC}/phpstan.neon" .
-chmod +x verify.sh
+chmod +x verify.sh deploy.sh docker/scripts/backup.sh docker/scripts/restore-drill.sh
 
 [ -f .env ] || cp .env.example .env
 php artisan key:generate
@@ -101,6 +105,14 @@ $defaults = [
     "ARKESEL_API_KEY" => "",
     "ARKESEL_SENDER_ID" => "Datari",
     "N8N_WEBHOOK_URL" => "",
+    "DEPLOY_SECRET" => "",
+    "TRUSTED_PROXIES" => "",
+    "SESSION_SECURE_COOKIE" => "false",
+    "FILESYSTEM_DISK" => "public",
+    "REDIS_MAXMEMORY" => "512mb",
+    "BACKUP_REMOTE" => "",
+    "BACKUP_AGE_RECIPIENT" => "",
+    "BACKUP_GPG_RECIPIENT" => "",
 ];
 $added = [];
 foreach ($defaults as $key => $value) {
@@ -112,6 +124,14 @@ if ($added) {
     file_put_contents(".env", rtrim($env) . "\n\n# Datari (added by bootstrap.sh)\n" . implode("\n", $added) . "\n");
     echo "  added " . count($added) . " Datari keys to .env\n";
 }
+'
+
+# The skeleton defaults FILESYSTEM_DISK=local (private); banners are served
+# from the public disk. Flip it unless the operator already chose a disk.
+php -r '
+$env = file_get_contents(".env");
+$env = preg_replace("/^FILESYSTEM_DISK=local$/m", "FILESYSTEM_DISK=public", $env);
+file_put_contents(".env", $env);
 '
 
 echo "==> Publishing Horizon"
@@ -174,8 +194,10 @@ cat <<'NEXT'
        php artisan serve      # or: docker compose up -d
   3. Log in at /admin with OWNER_EMAIL / OWNER_PASSWORD from .env. Change the password.
 
-  Or with Docker only:
+  Or with Docker (see DEPLOY.md; production starts from .env.production.example):
+       # set DB_PASSWORD and DEPLOY_SECRET in .env first — compose has no defaults
        docker compose up -d --build
        docker compose exec app php artisan migrate --seed
+       # web is published on 127.0.0.1:8080 only; put Caddy in front for TLS
 
 NEXT

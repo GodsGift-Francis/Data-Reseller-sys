@@ -1,5 +1,51 @@
 # Changelog
 
+## Deploy blockers B2–B6 + gaps (2027-01-02)
+
+Within the current bootstrap shape (repo = source, generated app = deploy
+unit; the B1 repo-shape decision is still the owner's). Docker was not
+available on the build machine, so container behaviour is validated by
+reading + YAML/shell checks + a clean bootstrap, not by running Docker.
+
+- **B2 assets:** multi-stage Dockerfile — Node stage builds the Vite bundle,
+  `filament:assets` runs at image build, and a dedicated `web` (nginx) stage
+  serves the exact `public/` from the app image. Host `public/` is no longer
+  bind-mounted over the built assets; `storage/` is mounted read-only into
+  web so the `public/storage` symlink resolves.
+- **B3 secrets:** `.dockerignore` excludes `.env*` (examples excepted), `.git`,
+  `vendor`, `node_modules`, `public/build`, and runtime state. Runtime
+  secrets come from `env_file` only.
+- **B4 exposure:** web port published as `127.0.0.1:8080:80` — Docker ports
+  bypass UFW, so the app (admin included) is no longer reachable over plain
+  HTTP on the server IP. Caddy on the host is the sole public entry.
+- **B5 deploy:** `deploy.sh` rewritten for the Docker/generated-app flow —
+  optional `SRC_DIR` pull + overlay sync, image build before downtime,
+  maintenance mode, migrate on the new image, recreate app/worker/web
+  (clears php-fpm opcache), cache rebuild, health check against
+  `http://127.0.0.1:8080/health` with retries. No default `DEPLOY_SECRET`
+  (unset/placeholder aborts), production `APP_DEBUG=true` aborts, concurrent
+  deploys refused via `flock`. `bootstrap.sh` now copies `deploy.sh`,
+  `DEPLOY.md`, `.dockerignore` and both env examples into the generated app.
+- **B6 proxies:** `trustProxies` in `stubs/bootstrap-app.php` via
+  `App\Support\TrustedProxies` — loopback + private ranges by default
+  (Caddy -> nginx -> php-fpm), `TRUSTED_PROXIES` env override (`*`/`none`/
+  CIDR list); nginx forwards `X-Forwarded-*` to php-fpm. Tests prove real
+  client IP/https from a Docker hop and that public spoofing is ignored.
+- **Gaps:** worker/app wait for healthy Redis (healthcheck added); Redis
+  `--maxmemory` (512mb default) + `noeviction`, optional `REDIS_PASSWORD`;
+  compose refuses to start without `DB_PASSWORD`; log rotation on all
+  services; scheduler aligns to the minute; worker `stop_grace_period`
+  matches Horizon. `.env.example` is production-safe (debug off, info logs,
+  `FILESYSTEM_DISK=public` instead of the uninstalled Cloudinary trap) and
+  `.env.production.example` is the fill-in template. Seeder refuses
+  empty/placeholder owner password in production and never resets an
+  existing owner's password on re-seed. Backups: `flock`, `.env` loaded
+  safely under cron, storage archive, `.env`/APP_KEY backed up only
+  encrypted (age/GPG), offsite rsync, and a new `restore-drill.sh` that
+  restores into a scratch database — never the live one. DEPLOY.md now
+  describes the clone -> bootstrap -> compose sequence that works today and
+  the real `/health` semantics.
+
 ## Sprint 2 Paystack test-drill fixes — async refund status (2027-01-02)
 
 Real Paystack test-mode drills (MoMo charge, signed webhook, unfaked refund)
