@@ -91,6 +91,21 @@ class OrderResource extends Resource
             Section::make('Failure')
                 ->visible(fn (Order $record): bool => $record->status === OrderStatus::Failed)
                 ->schema([TextEntry::make('failure_reason')->columnSpanFull()]),
+
+            Section::make('Refund')->columns(3)
+                ->visible(fn (Order $record): bool => $record->refund_status !== null
+                    || in_array($record->status, [OrderStatus::RefundPending, OrderStatus::Refunded], true))
+                ->schema([
+                    TextEntry::make('refund_status')->label('Paystack refund status')->badge()
+                        ->placeholder('Not started'),
+                    TextEntry::make('refund_provider_id')->label('Paystack refund ID')->placeholder('None'),
+                    TextEntry::make('refund_provider_reference')->label('Refund reference')->placeholder('None'),
+                    TextEntry::make('refund_requested_at')->label('Refund requested')->dateTime()->placeholder('Not requested'),
+                    TextEntry::make('refund_checked_at')->label('Last checked')->dateTime()->placeholder('Never'),
+                    TextEntry::make('refunded_at')->label('Refund processed')->dateTime()->placeholder('Not processed yet'),
+                    TextEntry::make('refund_failure_reason')->label('Refund failure')->columnSpanFull()
+                        ->visible(fn (Order $record): bool => filled($record->refund_failure_reason)),
+                ]),
         ]);
     }
 
@@ -187,7 +202,8 @@ class OrderResource extends Resource
                     ])
                     ->visible(fn (Order $record): bool => $record->paid_at !== null
                         && $record->refunded_at === null
-                        && $record->status !== OrderStatus::Delivered)
+                        && $record->status !== OrderStatus::Delivered
+                        && $record->status !== OrderStatus::RefundPending)
                     ->action(function (Order $record, array $data, RefundService $refunds): void {
                         try {
                             $refunds->refund($record, $data['reason']);

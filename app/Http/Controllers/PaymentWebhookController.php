@@ -9,6 +9,7 @@ use App\Jobs\DeliverBundleJob;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\PaymentService;
+use App\Services\RefundService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +19,7 @@ class PaymentWebhookController extends Controller
     public function __construct(
         private readonly PaymentService $payments,
         private readonly OrderService $orders,
+        private readonly RefundService $refunds,
     ) {}
 
     /**
@@ -41,6 +43,12 @@ class PaymentWebhookController extends Controller
 
         $event = $request->json('event');
         $data = $request->json('data', []);
+
+        /* Refund lifecycle (Paystack docs): refund.pending / processing /
+           processed / failed. Accept was never landed; these resolve it. */
+        if (is_string($event) && str_starts_with($event, 'refund.')) {
+            return response($this->refunds->handleWebhookEvent($event, is_array($data) ? $data : []), 200);
+        }
 
         if ($event !== 'charge.success') {
             return response('Ignored', 200);

@@ -11,11 +11,15 @@ enum OrderStatus: string
     case Processing = 'processing';
     case Delivered = 'delivered';
     case Failed = 'failed';
+    case RefundPending = 'refund_pending';
     case Refunded = 'refunded';
 
     public function label(): string
     {
-        return ucfirst($this->value);
+        return match ($this) {
+            self::RefundPending => 'Refund pending',
+            default => ucfirst($this->value),
+        };
     }
 
     public function color(): string
@@ -26,6 +30,7 @@ enum OrderStatus: string
             self::Processing => 'warning',
             self::Delivered => 'success',
             self::Failed => 'danger',
+            self::RefundPending => 'warning',
             self::Refunded => 'danger',
         };
     }

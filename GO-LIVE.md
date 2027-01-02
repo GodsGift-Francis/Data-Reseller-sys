@@ -94,7 +94,15 @@ scheduler):
 a cron wrapper can page you. `refunds:retry` runs every five minutes: a refund
 Paystack could not take is retried with backoff until it lands, the owner is
 alerted after repeated failures, and the customer is texted that their refund
-is being sorted — a failed refund never sits silent. Point your uptime monitor at `/health`, which returns 503
+is being sorted — a failed refund never sits silent.
+
+Refunds are asynchronous at Paystack too: accept only puts the order in
+`refund_pending`. Register the same webhook URL for `refund.processed` /
+`refund.failed` (test and live separately); the sweep also polls pending
+refunds as a fallback. Only `processed` marks the order refunded — a refund
+that fails at the processor alerts you and re-enters the retry sweep
+automatically. `/health` and `reconcile` surface pending refunds and fail on
+stale ones (`refunds.pending_alert_hours`, default 72). Point your uptime monitor at `/health`, which returns 503
 when a paid order has gone undelivered for ten minutes.
 
 ## Sprint 6 — Soft launch behind a cap

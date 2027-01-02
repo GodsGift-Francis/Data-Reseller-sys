@@ -49,7 +49,7 @@ beforeEach(function () {
 });
 
 it('refunds automatically when the provider permanently rejects the order', function () {
-    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 991]], 200)]);
+    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 991, 'status' => 'processed']], 200)]);
 
     $this->app->bind(DataProvider::class, fn () => new class implements DataProvider
     {
@@ -89,7 +89,7 @@ it('refunds automatically when the provider permanently rejects the order', func
 });
 
 it('takes a refunded order back out of revenue and lifetime value', function () {
-    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 1]], 200)]);
+    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 1, 'status' => 'processed']], 200)]);
 
     expect($this->customer->fresh()->lifetime_value_pesewas)->toBe(550)
         ->and(Order::revenueBearing()->count())->toBe(1);
@@ -103,7 +103,7 @@ it('takes a refunded order back out of revenue and lifetime value', function () 
 });
 
 it('refuses to refund twice', function () {
-    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 1]], 200)]);
+    Http::fake(['api.paystack.co/refund' => Http::response(['data' => ['id' => 1, 'status' => 'processed']], 200)]);
 
     $refunds = app(RefundService::class);
 

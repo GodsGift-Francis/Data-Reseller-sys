@@ -23,6 +23,7 @@ class PaymentService
     {
         $response = Http::withToken($this->secretKey())
             ->acceptJson()
+            ->timeout(15)
             ->post('https://api.paystack.co/transaction/initialize', [
                 'amount' => $order->selling_price_pesewas,   // Paystack takes the minor unit
                 'currency' => 'GHS',
@@ -52,7 +53,7 @@ class PaymentService
         $provider = match (strtolower($networkCode)) {
             'mtn' => 'mtn',
             'telecel', 'vodafone', 'vod' => 'vod',
-            'airteltigo', 'at', 'tgo' => 'tgo',
+            'airteltigo', 'at', 'tgo', 'atl' => 'atl',   /* Paystack Ghana code is atl, not tgo */
             default => 'mtn',
         };
 
@@ -80,10 +81,21 @@ class PaymentService
             ->throw()
             ->json('data', []);
 
+        $status = (string) ($response['status'] ?? 'pending');
+
+        /* Branch on status: an immediately-successful charge must not tell
+           the buyer to approve a prompt that already completed (Sprint 2
+           test-drill finding). Provider text is only for pending states. */
+        $displayText = match ($status) {
+            'success' => 'Payment successful.',
+            'failed', 'abandoned', 'reversed' => 'Payment failed. Please try again.',
+            default => (string) ($response['display_text'] ?? 'Check your phone to approve the Mobile Money prompt.'),
+        };
+
         return [
-            'status' => (string) ($response['status'] ?? 'pending'),
+            'status' => $status,
             'reference' => (string) ($response['reference'] ?? $order->reference),
-            'display_text' => (string) ($response['display_text'] ?? 'Check your phone to approve the Mobile Money prompt.'),
+            'display_text' => $displayText,
         ];
     }
 
@@ -92,6 +104,7 @@ class PaymentService
     {
         return Http::withToken($this->secretKey())
             ->acceptJson()
+            ->timeout(15)
             ->get("https://api.paystack.co/transaction/verify/{$reference}")
             ->throw()
             ->json('data');

@@ -67,9 +67,28 @@ class HealthController extends Controller
 
         $checks['undelivered_paid_orders'] = $stuck;
 
+        /* Refunds in flight at Paystack are normal for a while; only stale
+           ones (past refunds.pending_alert_hours) degrade health. */
+        $refundPending = 0;
+        $staleRefundPending = 0;
+
+        try {
+            $alertHours = max(1, (int) $settings->get('refunds.pending_alert_hours', 72));
+            $refundPending = Order::where('status', OrderStatus::RefundPending->value)->count();
+            $staleRefundPending = Order::where('status', OrderStatus::RefundPending->value)
+                ->where('refund_requested_at', '<', now()->subHours($alertHours))
+                ->count();
+        } catch (Throwable $e) {
+            // database check above already reported this
+        }
+
+        $checks['refund_pending_orders'] = $refundPending;
+        $checks['stale_refund_pending_orders'] = $staleRefundPending;
+
         $healthy = $checks['database'] === 'ok'
             && $checks['cache'] === 'ok'
-            && $stuck === 0;
+            && $stuck === 0
+            && $staleRefundPending === 0;
 
         return response()->json(
             ['status' => $healthy ? 'ok' : 'degraded', 'checks' => $checks],

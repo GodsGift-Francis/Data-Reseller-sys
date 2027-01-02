@@ -62,7 +62,7 @@ it('retries a failed refund on the sweep until it lands, exactly once', function
 
             return $calls === 1
                 ? Http::response(['message' => 'boom'], 500)
-                : Http::response(['data' => ['id' => 4242]], 200);
+                : Http::response(['data' => ['id' => 4242, 'status' => 'processed']], 200);
         },
     ]);
 

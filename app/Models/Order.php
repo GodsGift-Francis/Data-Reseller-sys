@@ -35,6 +35,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $refund_last_attempt_at
  * @property Carbon|null $refund_alerted_at
  * @property Carbon|null $refund_delay_notified_at
+ * @property string|null $refund_provider_id
+ * @property string|null $refund_provider_reference
+ * @property string|null $refund_status
+ * @property Carbon|null $refund_requested_at
+ * @property Carbon|null $refund_checked_at
+ * @property string|null $refund_failure_reason
  * @property int $delivery_attempts
  * @property string|null $provider_reference
  * @property string|null $delivery_provider
@@ -58,6 +64,8 @@ class Order extends Model
         'payment_reference', 'paid_at', 'delivered_at', 'failure_reason',
         'refunded_at', 'refund_reference', 'refund_reason', 'refund_attempts',
         'refund_last_attempt_at', 'refund_alerted_at', 'refund_delay_notified_at',
+        'refund_provider_id', 'refund_provider_reference', 'refund_status',
+        'refund_requested_at', 'refund_checked_at', 'refund_failure_reason',
         'delivery_attempts', 'provider_reference', 'delivery_provider',
         'delivery_accepted_at', 'delivery_checked_at', 'delivery_poll_attempts',
     ];
@@ -84,6 +92,8 @@ class Order extends Model
             'refund_last_attempt_at' => 'datetime',
             'refund_alerted_at' => 'datetime',
             'refund_delay_notified_at' => 'datetime',
+            'refund_requested_at' => 'datetime',
+            'refund_checked_at' => 'datetime',
         ];
     }
 
